@@ -1,0 +1,2539 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EACodes — Samouczek | Python Avenue</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            royal: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              600: '#047857',
+              700: '#065f46',
+              800: '#064e3b',
+              900: '#022c22',
+              950: '#011c16'
+            },
+            gold: {
+              100: '#fef3c7',
+              200: '#fde68a',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#d97706',
+              600: '#b45309'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .perspective-1000 { perspective: 1000px; }
+    .preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    .card-gold-sheen {
+      background-image:
+        radial-gradient(circle at 85% 15%, rgba(251, 191, 36, 0.22), transparent 45%),
+        linear-gradient(160deg, #065f46 0%, #047857 52%, #064e3b 100%);
+    }
+    .card-ivory-gold {
+      background-image:
+        radial-gradient(circle at 15% 12%, rgba(251, 191, 36, 0.18), transparent 45%),
+        linear-gradient(165deg, #ffffff 0%, #fffbeb 100%);
+    }
+    .mindmap-canvas {
+      background-image: radial-gradient(rgba(217, 119, 6, 0.14) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-stone-100 via-white to-royal-50/60 text-stone-900 dark:from-royal-950 dark:via-stone-950 dark:to-stone-950 dark:text-stone-100 transition-colors duration-200 min-h-screen">
+  <div id="app" class="min-h-screen flex flex-col"></div>
+  <input type="file" id="import-json-input" accept="application/json,.json" class="hidden" />
+
+  <script>
+    function encodeSecret(text, shift = 3) {
+      return [...text]
+        .map((ch) => String.fromCharCode(ch.charCodeAt(0) + shift))
+        .join('');
+    }
+
+    function decodeSecret(encoded, shift = 3) {
+      return [...encoded]
+        .map((ch) => String.fromCharCode(ch.charCodeAt(0) - shift))
+        .join('');
+    }
+
+    const ENCODED_TEACHER_CODE = 'N<{&pS7\'yU5$tO;';
+    const TEACHER_SECRET_CODE = decodeSecret(ENCODED_TEACHER_CODE, 3);
+    const MAX_ATTEMPTS = 3;
+    const LOCK_DURATION_MS = 60 * 1000; // 60 sekund
+    const PRACTICE_URL = 'https://champcoderoder.github.io/eacodes/';
+
+    const STORAGE_KEY = 'eacodes_python_avenue_royal_v2';
+    const LOCK_STORAGE_KEY = 'eacodes_teacher_lock_royal_v1';
+
+    function makeNodeId() {
+      return 'n-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+    }
+
+    function normalizeMindNode(node) {
+      if (!node || typeof node !== 'object') {
+        return { id: makeNodeId(), label: 'Nowa odnoga', children: [] };
+      }
+      const children = [];
+      if (Array.isArray(node.children)) {
+        node.children.forEach((ch) => children.push(normalizeMindNode(ch)));
+      }
+      if (Array.isArray(node.items)) {
+        node.items.forEach((it) => {
+          if (typeof it === 'string') {
+            children.push({ id: makeNodeId(), label: it, children: [] });
+          } else {
+            children.push(normalizeMindNode(it));
+          }
+        });
+      }
+      return {
+        id: node.id || makeNodeId(),
+        label: String(node.label ?? 'Odnoga'),
+        children
+      };
+    }
+
+    function normalizeBlock(blk) {
+      if (!blk || typeof blk !== 'object') return blk;
+      if (blk.type === 'mindmap') {
+        const rawBranches = Array.isArray(blk.branches) ? blk.branches : [];
+        return {
+          ...blk,
+          title: blk.title || 'Mapa myśli',
+          center: blk.center || 'Temat główny',
+          branches: rawBranches.map(normalizeMindNode)
+        };
+      }
+      return blk;
+    }
+
+    const INITIAL_DATA = {
+  "courseTitle": "Python Avenue",
+  "courseSubtitle": "Samouczek od podstaw — EACodes",
+  "lessons": [
+    {
+      "id": "py-1",
+      "title": "1. Zmienne",
+      "summary": "Jak przechowywać dane w pamięci i wyświetlać je na ekranie? Zobacz, jakie to proste!",
+      "published": true,
+      "completed": true,
+      "blocks": [
+        {
+          "id": "b-101",
+          "type": "text",
+          "title": "Czym jest zmienna?",
+          "content": "Zmienną możemy sobie wyobrazić jako pudełeczko, któremu nadajemy nazwę i coś do niego wkładamy. Zawartość ta może się oczywiście zmienić. Co możemy \"włożyć\" do naszej zmiennej? Na przykład liczbę, słowo, zdanie... Liczby i słowa różnią się od siebie typem danych. Na liczbach (int - integer), Python może wykonać obliczenia, na ciągach znaków (str - string), nie wykona dodawania, ale może je np. połączyć (o tym innym razem). Zmienne liczbowe zapisujemy np. liczba1 = 67, natomiast ciągi znaków wymagają cudzysłowu (podwójnego lub pojedynczego, to Ty decydujesz). Zobaczmy jak wygląda to w kodzie!"
+        },
+        {
+          "id": "b-102",
+          "type": "code",
+          "title": "Zmienne liczbowe i łańcuchy znaków",
+          "code": "liczba1 = 67\nprint(\"Drukujemy naszą liczbę, czyli:\", liczba1)\n\nciagZnakow1 = \"67\"\nprint(\"Ten kod zdaje się robić to samo, czyli wyświetla:\", ciagZnakow1)\n\nprint(\"\\nTutaj zadziało się dodawanie: \", liczba1 + 3)\nprint(\"\\nTutaj wydłużył się ciąg znaków: \", ciagZnakow1 + 3)\nprint(\"\\nDostrzegasz różnicę?\")"
+        },
+        {
+          "id": "b-103",
+          "type": "quiz",
+          "question": "Jak myślisz, co wyświetli nam w konsoli ten blok kodu?\n\nliczba1 = 5\nliczba2 = 5\n\nprint(liczba1 + liczba2)\n",
+          "options": [
+            "55",
+            "10",
+            "25",
+            "0"
+          ],
+          "correctIndex": 1,
+          "explanation": "Skoro obie zmienne nie posiadają cudzysłowów, są odczytowane przez Python jako liczby, dlatego wynikiem ich dodawanie będzie 10."
+        },
+        {
+          "id": "b-1796144160249-292",
+          "type": "quiz",
+          "question": "Jak myślisz, co wyświetli nam w konsoli ten blok kodu?\n\nowoc = \"Mango\"\nnumer = \"67\"\n\nprint(owoc + numer)",
+          "options": [
+            "Mango67",
+            "Mango Mango Mango Mango... I tak 67 razy...",
+            "Błąd kodu",
+            "567"
+          ],
+          "correctIndex": 0,
+          "explanation": "Ten blok kodu wyświetli nam oczywiście \"Mango67\", ponieważ potraktuje liczbę jako ciąg znaków."
+        },
+        {
+          "id": "b-1796144446665-955",
+          "type": "flashcards",
+          "title": "Karty powtórkowe",
+          "cards": [
+            {
+              "id": "c-1796144446665-1",
+              "front": "Czym jest zmienna?",
+              "back": "Kontenerem, pudełkiem na dane - może zmieniać swoją wartość"
+            },
+            {
+              "id": "c-1796144446665-2",
+              "front": "Jaki skrót posiada liczbowy typ danych?",
+              "back": "int"
+            },
+            {
+              "id": "c-4-2-1796144530808",
+              "front": "Jak nazywa się dane typu \"ciąg znaków\"?",
+              "back": "string"
+            }
+          ]
+        },
+        {
+          "id": "b-1796144703184-34",
+          "type": "mindmap",
+          "title": "Mapa myśli",
+          "center": "Zmienne",
+          "branches": [
+            {
+              "id": "n-1796145215106-53298",
+              "label": "Typy",
+              "children": [
+                {
+                  "id": "n-1796145215106-96432",
+                  "label": "liczbowe",
+                  "children": []
+                },
+                {
+                  "id": "n-1796145215106-59029",
+                  "label": "ciągi znaków",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "n-1796146390990-29948",
+              "label": "Wartość",
+              "children": [
+                {
+                  "id": "n-1796146416111-94946",
+                  "label": "Ulega zmianie",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "py-2",
+      "title": "2. Funkcja print() i input()",
+      "summary": "Z funkcjami jest jak z tymi osobami, co do których mamy na początku pewne podejrzenie, że się nie polubimy, a finalnie zostajemy najlepszymi przyjaiółmi.",
+      "published": true,
+      "completed": true,
+      "blocks": [
+        {
+          "id": "b-201",
+          "type": "text",
+          "title": "Czym w ogóle jest funkcja?",
+          "content": "Upraszczając (bo o to w sumie na początku chodzi), jest to mały program w naszym kodzie, który ułatwia i skraca proces pisania tego kodu. Może Ci się to wydawać dziwne, ale to co poznajesz jako print() ma w rzeczywistości około 70 linijek kodu, aby mogło działać jako funkcja. Dodatkowo napisane jest w innym języku programowania. Nieźle co? Ale mieliśmy upraszczać, a nie komplikować, także potraktuj to wyłącznie jako zawiłą ciekawostkę.\n\nCo robi funkcja print()? Wyświetla nam w naszym programie to, co polecimy \"wydrukować\", reszta pozostanie tajemnicą, do czasu aż ktoś zajrzy do naszego kodu ;). Spójrzmy zatem na przykładowy kod i jego działanie, choć pewnie nieźle już się orientujesz w tym zagadnieniu."
+        },
+        {
+          "id": "b-202",
+          "type": "code",
+          "title": "Funkcja print() w działaniu:",
+          "code": "zdanie1 = \"Nie dowiesz się, że ta linia kodu istnieje...\"\nzdanie2 = \"Ta linia kodu będzie dla Ciebie widoczna.\"\n\nprint(zdanie2)"
+        },
+        {
+          "id": "b-1796217399705-468",
+          "type": "text",
+          "title": "Co nam daje funkcja input()?",
+          "content": "Dzięki funkcji input() możemy pobrać od użytkownika jakieś dane np. zapytać go ile ma lat i coś z tym wiekiem zrobić, poprosić go o imię i miło się przywitać, opcji jest mnóstwo. Aby pobrać takie dane, musimy skonstruować odpowiednią instrukcję i umieścić ją w zmiennej. Zobacz, jak to wygląda w praktyce...\n\nUWAGA! Po uruchomieniu poniższego kodu zobaczysz okna dialogowe z pytaniami do naszych funkcji input(), gdy napiszesz ten kod na swoim komputerze będzie to wyglądało zupełnie inaczej, wszystko zadzieje się w konsoli (na tym czarnym ekranie) ;)."
+        },
+        {
+          "id": "b-1796217689609-36",
+          "type": "code",
+          "title": "Funkcja input() w praktyce:",
+          "code": "imieUzytkownika = input(\"Jak masz na imię? \")\nwiekUzytkownika = int(input(\"Ile masz lat? \"))\n\nprint(\"Cześć\", imieUzytkownika, \"to super mieć\", wiekUzytkownika, \"lat.\")"
+        },
+        {
+          "id": "b-1796218337422-978",
+          "type": "quiz",
+          "question": "Jak myślisz, dlaczego pobierając zmienną \"wiekUzytkownika\" przed input() wpisujemy skrót int?",
+          "options": [
+            "Dzięki temu kod lepiej wygląda",
+            "Żeby Python wiedział, że ta zmienna jest liczbą",
+            "Żeby nie dało się zmienić jej wartości",
+            "Bo tak każe obyczaj"
+          ],
+          "correctIndex": 1,
+          "explanation": "Oczywiście chodzi o to, aby dać Pythonowi znać, że ta zmienna jest liczbą (int = integer, czyli wartość liczbowa)."
+        },
+        {
+          "id": "b-1796219655096-765",
+          "type": "mindmap",
+          "title": "Mapa myśli",
+          "center": "Funkcje",
+          "branches": [
+            {
+              "id": "n-1796219655096-98577",
+              "label": "print()",
+              "children": [
+                {
+                  "id": "n-1796219655096-30287",
+                  "label": "\"drukowanie\"",
+                  "children": []
+                },
+                {
+                  "id": "n-1796219655096-26700",
+                  "label": "wyświetlanie",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "n-1796219655096-21624",
+              "label": "input()",
+              "children": [
+                {
+                  "id": "n-1796219655096-31909",
+                  "label": "pobieranie",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "py-3",
+      "title": "3. Instrukcja warunkowa - Część I",
+      "summary": "Hmmm, a co jeśli...?",
+      "published": false,
+      "completed": false,
+      "blocks": [
+        {
+          "id": "b-301",
+          "type": "text",
+          "title": "Instrukcja warunkowa, czyli dam Ci to, jak dasz mi tamto...",
+          "content": "Instrukcję warunkową (\"if\", czyli z angielskiego \"jeśli\", \"jeżeli\"), najlepiej wyobrazić sobie jako (uwaga, uwaga!), jakiś warunek. Kiedy ktoś poprosi Cię o posprzątanie biurka, czasami zanim zaczniesz to robić (bo robisz to zawsze, prawda?), stawiasz pewien warunek np. za 5 minut. Zatem Twój \"if\" to \"5 minut\", zobaczmy to w kodzie. Oczywiście nie będziemy czekać 5 minut, spokojnie..."
+        },
+        {
+          "id": "b-302",
+          "type": "code",
+          "title": "Posprzątam to za 5 minut...",
+          "code": "mojWarunek = 5\n\nif mojWarunek == 5:\n    print(\"Minęło\", mojWarunek, \"minut. Czas na sprzątanie biurka.\")"
+        },
+        {
+          "id": "b-1796319316415-344",
+          "type": "text",
+          "title": "Co? Jakie dwa znaki \"równa się\"?! Jakie wcięcia?!",
+          "content": "Wreszcie dochodzimy do tematów, które elektryzują wielu młodych Pythonistów.\n\n1. Znaki \"równa się\" \nJak na pewno zauważasz, gdy nadajemy zmiennej jakąś wartość korzystamy z jednego znaku równości (np. a = 5). Co oznaczają dwa znaki? To operator porównania. W przypadku powyższego kodu, oznacza to, że nasz if sprawdza, czy mojWarunek jest równy 5. Co gdyby nie był? Nie pojawiłby się nasz print(). Już teraz przygotuj się mentalnie do tego, że pojawi nam się jeszcze kilka kombinacji z tym znakiem ;). Ale na spokojnie - trochę treningu i to będzie dla Ciebie łatwizna.\n\n2. Wcięcia w kodzie\nWcięcie wynosi 4 spacje (tak, trzeba kliknąć ją 4 razy po przejściu do nowego wiersza), lub jeden tabulator (Tab), na dodatek bardzo istotny jest dwukropek na końcu danego warunku, a nasze oczy z jakiegoś powodu uwielbiają go nie dostrzegać.\nTwórca Pythona (Guido van Rossum), uznał, że zamiast klamerek różnego rodzaju np. {}, w kodzie tego języka będziemy umieszczać wcięcia. Co one oznaczają? W przypadku kodu, który widzisz na górze wcięcie oznacza, że funkcja print() z całą swoją zawartością należy do kodu instrukcji warunkowej i pojawi się wtedy, gdy dany warunek zostanie spełniony. Zmieńmy lekko ten kod - podamy inną zmienną, warunek zostawimy ten sam, ale print() umieścimy bez wcięcia. Jak myślisz, co się stanie?"
+        },
+        {
+          "id": "b-1796319787860-413",
+          "type": "code",
+          "title": "Funkcja print() poza instrukcją warunkową:",
+          "code": "mojWarunek = 6\n\nif mojWarunek == 5:\nprint(\"Czas na sprzątanie biurka.\")"
+        },
+        {
+          "id": "b-1796319909007-231",
+          "type": "quiz",
+          "question": "Co wyświetli nam dany kod?\n\nmojWarunek = 6\n\nif mojWarunek == 7:\n    print(\"Warunek został spełniony\")",
+          "options": [
+            "Napis \"Warunek został spełniony\"",
+            "Nic, bo warunek nie został spełniony"
+          ],
+          "correctIndex": 1,
+          "explanation": "Nasza zmienna mojWarunek ma wartość 6, instrukcja warunkowa zadziała natomiast tylko wtedy, gdy będzie on wynosił 7, zatem w konsoli nie zobaczymy żadnego komunikatu."
+        },
+        {
+          "id": "b-1796320027708-426",
+          "type": "mindmap",
+          "title": "Mapa myśli",
+          "center": "Instrukcja warunkowa",
+          "branches": [
+            {
+              "id": "n-1796320027708-56182",
+              "label": "if",
+              "children": [
+                {
+                  "id": "n-1796320027708-78761",
+                  "label": "jeśli",
+                  "children": []
+                },
+                {
+                  "id": "n-1796320027708-63784",
+                  "label": "jeżeli",
+                  "children": []
+                }
+              ]
+            },
+            {
+              "id": "n-1796320150684-15502",
+              "label": "Konstrukcja",
+              "children": [
+                {
+                  "id": "n-1796320161883-27611",
+                  "label": "if x == y:",
+                  "children": []
+                },
+                {
+                  "id": "n-1796320343112-54113",
+                  "label": "dwukropek",
+                  "children": []
+                },
+                {
+                  "id": "n-1796320346152-8485",
+                  "label": "wcięcia",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesson-1796671072594",
+      "title": "4. Instrukcja warunkowa - Część II",
+      "summary": "A co w przeciwnym wypadku?",
+      "published": false,
+      "completed": false,
+      "blocks": [
+        {
+          "id": "b-1796671072594",
+          "type": "text",
+          "title": "Co jeśli będzie inaczej?",
+          "content": "Nasza instrukcja warunkowa z poprzedniej lekcji, była najbardziej prostą, jaką można stworzyć. Tak naprawdę wystarczyłby jeden błąd po stronie użytkownika i program by się rozsypał. Aby uniknąć między innymi, takiego totalnego rozpadu, umieszczamy w instrukcji warunkowej słówko else. Zobaczmy to w kodzie..."
+        },
+        {
+          "id": "b-1796671582496-306",
+          "type": "code",
+          "title": "Instrukcja warunkowa z else:",
+          "code": "mojaZmienna = 68\n\nif mojaZmienna == 67:\n    print(\"Twoja zmienna to 67\")\nelse:\n    print(\"Twoja zmienna to na pewno nie 67\")"
+        },
+        {
+          "id": "b-1796671691144-689",
+          "type": "text",
+          "title": "Konstrukcja",
+          "content": "Jak widzisz, po słówku else, również zapisujemy dwukropek i stosujemy odpowiednie wcięcia w kolejnych liniach kodu. Samo słowo else oznacza po angielsku \"w przeciwnym razie\", zatem jeśli np. zmienna a będzie wynosiła 4, użytkownik zdobędzie punkt, w przeciwnym razie nie otrzyma punktu. Jasne?"
+        },
+        {
+          "id": "b-1796671922407-790",
+          "type": "flashcards",
+          "title": "Karty powtórkowe",
+          "cards": [
+            {
+              "id": "c-1796671922407-1",
+              "front": "Co oznacza słówko \"if\"?",
+              "back": "Jeśli"
+            },
+            {
+              "id": "c-1796671922407-2",
+              "front": "Co oznacza słówko \"else\"?",
+              "back": "W przeciwnym razie"
+            }
+          ]
+        },
+        {
+          "id": "b-1796672003960-442",
+          "type": "mindmap",
+          "title": "Mapa myśli",
+          "center": "Instrukcja warunkowa",
+          "branches": [
+            {
+              "id": "n-1796672003960-5142",
+              "label": "if",
+              "children": []
+            },
+            {
+              "id": "n-1796672029771-17297",
+              "label": "else",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lesson-1796756488116",
+      "title": "5. Instrukcja warunkowa - Część III",
+      "summary": "Czas poznać elif... Nie martw się, wielu ludzi widzi tam wyraz elfy.",
+      "published": false,
+      "completed": false,
+      "blocks": [
+        {
+          "id": "b-1796756488116",
+          "type": "text",
+          "title": "To jak to jest z tymi elifami?",
+          "content": "Do tej pory poznaliśmy dwa ważne elementy w strukturze instrukcji warunkowej. I żeby było jasne - czasem wystarczy nam prosty if z dodanym do niego else, jednak w wielu przypadkach, możemy mieć także inne warunki. Wtedy do akcji wkracza elif. Zobaczmy to w kodzie..."
+        },
+        {
+          "id": "b-1796756639090-202",
+          "type": "code",
+          "title": "Instrukcja warunkowa z if, elif, else:",
+          "code": "prawoJazdy = \"B\"\n\nif prawoJazdy == \"A\":\n    print(\"Możesz prowadzić motor.\")\nelif prawoJazdy == \"B\":\n    print(\"Możesz prowadzić samochód osobowy.\")\nelse:\n    print(\"Możesz chodzić pieszo...\")"
+        },
+        {
+          "id": "b-1796756895022-618",
+          "type": "text",
+          "title": "Jak działa powyższy kod?",
+          "content": "Zmienna prawoJazdy ma przypisaną do siebie kategorię \"B\", czyli zezwolenie na prowadzenie auta osobowego. Nasza instrukcja warunkowa sprawdza najpierw, czy zmienna prawoJazdy zawiera kategorię \"A\" - jak wiemy nie zawiera, dlatego print() przypisany do pierwszej linii naszej instrukcji warunkowej nie zostaje wyświetlony. Wyświetlony zostaje jednak print() przypisany do naszego elif. Co musiałoby się stać, aby instrukcja dotarła do else?"
+        },
+        {
+          "id": "b-1796757142991-623",
+          "type": "quiz",
+          "question": "Jaką wartość powinna mieć zmienna, aby kod wyświetlił print(), który jest wpisany w else?\n\nprawoJazdy = \n\nif prawoJazdy == \"A\":\n    print(\"Możesz prowadzić motor.\")\nelif prawoJazdy == \"B\":\n    print(\"Możesz prowadzić samochód osobowy.\")\nelif prawoJazdy == \"D\":\n   print(\"Możesz prowadzić autobus.\")\nelse:\n    print(\"Możesz chodzić pieszo...\")\n",
+          "options": [
+            "\"A\"",
+            "\"B\"",
+            "\"D\"",
+            "W tym wypadku cokolwiek innego niż A, B lub D"
+          ],
+          "correctIndex": 3,
+          "explanation": "Wystarczy wpisać jako zmienną np. \"brak prawa jazdy\" i wyświetli nam się \"Możesz chodzić pieszo...\"."
+        }
+      ]
+    }
+  ]
+};
+
+    function loadLockState() {
+      try {
+        const raw = localStorage.getItem(LOCK_STORAGE_KEY);
+        if (!raw) return { failedAttempts: 0, lockedUntil: 0 };
+        const parsed = JSON.parse(raw);
+        return {
+          failedAttempts: Number(parsed.failedAttempts) || 0,
+          lockedUntil: Number(parsed.lockedUntil) || 0
+        };
+      } catch {
+        return { failedAttempts: 0, lockedUntil: 0 };
+      }
+    }
+
+    function saveLockState(lock) {
+      localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify(lock));
+    }
+
+    function normalizeCourse(parsed) {
+      if (!parsed || !Array.isArray(parsed.lessons)) return null;
+      return {
+        courseTitle: String(parsed.courseTitle || 'Python Avenue'),
+        courseSubtitle: String(parsed.courseSubtitle || 'Samouczek od podstaw — EACodes'),
+        lessons: parsed.lessons.map((l) => ({
+          ...l,
+          published: l.published !== undefined ? Boolean(l.published) : true,
+          completed: Boolean(l.completed),
+          blocks: Array.isArray(l.blocks) ? l.blocks.map(normalizeBlock) : []
+        }))
+      };
+    }
+
+    function loadCourse() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return normalizeCourse(structuredClone(INITIAL_DATA));
+        const parsed = normalizeCourse(JSON.parse(raw));
+        return parsed || normalizeCourse(structuredClone(INITIAL_DATA));
+      } catch {
+        return normalizeCourse(structuredClone(INITIAL_DATA));
+      }
+    }
+
+    const initialLock = loadLockState();
+
+    let state = {
+      course: loadCourse(),
+      activeLessonId: null,
+      isTeacherUnlocked: false,
+      darkMode: false,
+      selectedAnswers: {},
+      flippedCards: {},
+      consoleOutputs: {},
+      lightboxSrc: null,
+      editingLessonId: null,
+      editDraft: null,
+      newEditBlockType: 'mindmap',
+      backupNotice: '',
+      codeModalOpen: false,
+      codeInput: '',
+      codeError: '',
+      failedAttempts: initialLock.failedAttempts,
+      lockedUntil: initialLock.lockedUntil,
+      builder: {
+        open: false,
+        title: '',
+        summary: '',
+        published: true,
+        blockType: 'text',
+        textTitle: '',
+        textContent: '',
+        codeTitle: '',
+        codeContent: 'print("Hej, Python Avenue!")',
+        imgTitle: '',
+        imgUrl: '',
+        linkTitle: '',
+        linkUrl: PRACTICE_URL,
+        quizQuestion: '',
+        quizOptions: ['', '', '', ''],
+        quizCorrect: 0,
+        quizExplanation: '',
+        mindTitle: 'Mapa myśli',
+        mindCenter: 'Temat główny',
+        mindBranches: [
+          {
+            id: makeNodeId(),
+            label: 'Gałąź lewa',
+            children: [
+              { id: makeNodeId(), label: 'Podpunkt 1.1', children: [] },
+              { id: makeNodeId(), label: 'Podpunkt 1.2', children: [] }
+            ]
+          },
+          {
+            id: makeNodeId(),
+            label: 'Gałąź prawa',
+            children: [
+              { id: makeNodeId(), label: 'Podpunkt 2.1', children: [] }
+            ]
+          }
+        ],
+        cardsText: 'Przód 1 | Tył 1\nPrzód 2 | Tył 2'
+      }
+    };
+
+    function getRemainingLockSeconds() {
+      const diff = state.lockedUntil - Date.now();
+      if (diff <= 0) {
+        if (state.lockedUntil !== 0) {
+          state.lockedUntil = 0;
+          state.failedAttempts = 0;
+          saveLockState({ failedAttempts: 0, lockedUntil: 0 });
+        }
+        return 0;
+      }
+      return Math.ceil(diff / 1000);
+    }
+
+    function getVisibleLessons() {
+      if (state.isTeacherUnlocked) return state.course.lessons;
+      return state.course.lessons.filter((l) => l.published !== false);
+    }
+
+    state.activeLessonId = getVisibleLessons()[0]?.id || state.course.lessons[0]?.id || null;
+
+    function saveCourse() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.course));
+    }
+
+    function getNodeByPath(branches, pathStr) {
+      if (!pathStr) return null;
+      const indices = pathStr.split('.').map(Number);
+      let list = branches;
+      let current = null;
+      for (const idx of indices) {
+        if (!Array.isArray(list) || !list[idx]) return null;
+        current = list[idx];
+        list = current.children;
+      }
+      return current;
+    }
+
+    function deleteNodeByPath(branches, pathStr) {
+      const indices = pathStr.split('.').map(Number);
+      if (indices.length === 1) {
+        branches.splice(indices[0], 1);
+        return;
+      }
+      const parentPath = indices.slice(0, -1).join('.');
+      const lastIdx = indices[indices.length - 1];
+      const parent = getNodeByPath(branches, parentPath);
+      if (parent && Array.isArray(parent.children)) {
+        parent.children.splice(lastIdx, 1);
+      }
+    }
+
+    function addChildNodeByPath(branches, pathStr) {
+      const newNode = { id: makeNodeId(), label: 'Nowa pododnoga', children: [] };
+      if (!pathStr) {
+        branches.push({ id: makeNodeId(), label: 'Nowa odnoga', children: [] });
+        return;
+      }
+      const target = getNodeByPath(branches, pathStr);
+      if (target) {
+        if (!Array.isArray(target.children)) target.children = [];
+        target.children.push(newNode);
+      }
+    }
+
+    function fallbackDownloadJson(jsonText, filename) {
+      const blob = new Blob([jsonText], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      state.backupNotice = `Pobrano plik ${filename} (do domyślnego folderu pobierania).`;
+      render();
+    }
+
+    async function exportCourseJson() {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const filename = `python-avenue-kopia-${stamp}.json`;
+      const jsonText = JSON.stringify(state.course, null, 2);
+
+      if (typeof window.showSaveFilePicker === 'function') {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            startIn: 'documents',
+            types: [
+              {
+                description: 'Plik JSON kursu',
+                accept: { 'application/json': ['.json'] }
+              }
+            ]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(jsonText);
+          await writable.close();
+          state.backupNotice = `Zapisano plik ${handle.name || filename} w wybranym katalogu.`;
+          render();
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            state.backupNotice = 'Anulowano zapis pliku JSON.';
+            render();
+            return;
+          }
+        }
+      }
+
+      fallbackDownloadJson(jsonText, filename);
+    }
+
+    async function copyInitialDataSnippet() {
+      const snippet = `const INITIAL_DATA = ${JSON.stringify(state.course, null, 2)};`;
+      try {
+        await navigator.clipboard.writeText(snippet);
+        state.backupNotice = 'Skopiowano INITIAL_DATA do schowka! Możesz wkleić do index.html.';
+      } catch {
+        state.backupNotice = 'Nie udało się użyć schowka — użyj „Eksportuj JSON”.';
+      }
+      render();
+    }
+
+    function handleImportJsonFile(file) {
+      if (!file || !state.isTeacherUnlocked) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = normalizeCourse(JSON.parse(String(reader.result || '')));
+          if (!parsed) {
+            state.backupNotice = 'Plik nie zawiera poprawnej struktury kursu.';
+            render();
+            return;
+          }
+          if (!confirm(`Wczytać ${parsed.lessons.length} lekcji z pliku JSON i zastąpić bieżące lekcje w przeglądarce?`)) {
+            return;
+          }
+          state.course = parsed;
+          state.editingLessonId = null;
+          state.editDraft = null;
+          state.activeLessonId = getVisibleLessons()[0]?.id || state.course.lessons[0]?.id || null;
+          saveCourse();
+          state.backupNotice = `Zaimportowano pomyślnie (${parsed.lessons.length} lekcji).`;
+          render();
+        } catch {
+          state.backupNotice = 'Błąd odczytu pliku JSON.';
+          render();
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function verifyTeacherCode() {
+      if (getRemainingLockSeconds() > 0) {
+        render();
+        return;
+      }
+
+      if (state.codeInput.trim() === TEACHER_SECRET_CODE) {
+        state.isTeacherUnlocked = true;
+        state.codeModalOpen = false;
+        state.codeInput = '';
+        state.codeError = '';
+        state.failedAttempts = 0;
+        state.lockedUntil = 0;
+        saveLockState({ failedAttempts: 0, lockedUntil: 0 });
+        render();
+        return;
+      }
+
+      state.failedAttempts += 1;
+      state.codeInput = '';
+
+      if (state.failedAttempts >= MAX_ATTEMPTS) {
+        state.lockedUntil = Date.now() + LOCK_DURATION_MS;
+        state.codeModalOpen = false;
+        state.codeError = '';
+        saveLockState({
+          failedAttempts: state.failedAttempts,
+          lockedUntil: state.lockedUntil
+        });
+      } else {
+        const left = MAX_ATTEMPTS - state.failedAttempts;
+        saveLockState({
+          failedAttempts: state.failedAttempts,
+          lockedUntil: 0
+        });
+        state.codeError = `Nieprawidłowy kod. Pozostało prób: ${left}.`;
+      }
+      render();
+    }
+
+    function lockTeacherMode() {
+      state.isTeacherUnlocked = false;
+      state.editingLessonId = null;
+      state.editDraft = null;
+      state.builder.open = false;
+      state.backupNotice = '';
+      const visible = getVisibleLessons();
+      if (!visible.some((l) => l.id === state.activeLessonId)) {
+        state.activeLessonId = visible[0]?.id || null;
+      }
+      render();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function calculateProgress() {
+      const lessons = getVisibleLessons();
+      if (!lessons.length) return 0;
+
+      let totalSteps = 0;
+      let completedSteps = 0;
+
+      lessons.forEach((lesson) => {
+        const quizzes = (lesson.blocks || []).filter((b) => b.type === 'quiz');
+        totalSteps += 1 + quizzes.length;
+        if (lesson.completed) completedSteps += 1;
+        quizzes.forEach((q) => {
+          if (state.selectedAnswers[q.id] === q.correctIndex) {
+            completedSteps += 1;
+          }
+        });
+      });
+
+      return totalSteps === 0 ? 0 : Math.round((completedSteps / totalSteps) * 100);
+    }
+
+    function formatPythonValue(val) {
+      if (val === null || val === undefined) return 'None';
+      if (typeof val === 'boolean') return val ? 'True' : 'False';
+      if (Array.isArray(val)) return '[' + val.map(formatPythonValue).join(', ') + ']';
+      if (typeof val === 'object') {
+        const entries = Object.entries(val).map(([k, v]) => `'${k}': ${formatPythonValue(v)}`);
+        return '{' + entries.join(', ') + '}';
+      }
+      return String(val);
+    }
+
+    function splitTopLevelCommas(str) {
+      const parts = [];
+      let current = '';
+      let depthParen = 0;
+      let depthBracket = 0;
+      let depthBrace = 0;
+      let quote = null;
+
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        const prev = i > 0 ? str[i - 1] : '';
+        if (quote) {
+          current += ch;
+          if (ch === quote && prev !== '\\') quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          quote = ch;
+          current += ch;
+        } else if (ch === '(') {
+          depthParen++;
+          current += ch;
+        } else if (ch === ')') {
+          depthParen--;
+          current += ch;
+        } else if (ch === '[') {
+          depthBracket++;
+          current += ch;
+        } else if (ch === ']') {
+          depthBracket--;
+          current += ch;
+        } else if (ch === '{') {
+          depthBrace++;
+          current += ch;
+        } else if (ch === '}') {
+          depthBrace--;
+          current += ch;
+        } else if (ch === ',' && depthParen === 0 && depthBracket === 0 && depthBrace === 0) {
+          parts.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      if (current.trim() !== '') parts.push(current.trim());
+      return parts;
+    }
+
+    function replaceOutsideStrings(text, transformFn) {
+      let result = '';
+      let buf = '';
+      let quote = null;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const prev = i > 0 ? text[i - 1] : '';
+        if (quote) {
+          result += ch;
+          if (ch === quote && prev !== '\\') quote = null;
+        } else if (ch === '"' || ch === "'") {
+          result += transformFn(buf);
+          buf = '';
+          quote = ch;
+          result += ch;
+        } else {
+          buf += ch;
+        }
+      }
+      result += transformFn(buf);
+      return result;
+    }
+
+    function pyInput(promptText = '') {
+      const ans = window.prompt(String(promptText ?? ''), '');
+      return ans === null ? '' : String(ans);
+    }
+
+    function evalPythonExpr(rawExpr, env, out) {
+      const expr = (rawExpr || '').trim();
+      if (!expr) return undefined;
+
+      const fMatch = expr.match(/^f(["'])([\s\S]*)\1$/);
+      if (fMatch) {
+        const body = fMatch[2];
+        let result = '';
+        let i = 0;
+        while (i < body.length) {
+          if (body[i] === '{' && body[i + 1] === '{') {
+            result += '{';
+            i += 2;
+          } else if (body[i] === '}' && body[i + 1] === '}') {
+            result += '}';
+            i += 2;
+          } else if (body[i] === '{') {
+            let depth = 1;
+            let j = i + 1;
+            let innerQuote = null;
+            while (j < body.length && depth > 0) {
+              const c = body[j];
+              if (innerQuote) {
+                if (c === innerQuote && body[j - 1] !== '\\') innerQuote = null;
+              } else {
+                if (c === '"' || c === "'") innerQuote = c;
+                else if (c === '{') depth++;
+                else if (c === '}') depth--;
+              }
+              j++;
+            }
+            const innerExpr = body.slice(i + 1, j - 1);
+            result += formatPythonValue(evalPythonExpr(innerExpr, env, out));
+            i = j;
+          } else {
+            result += body[i];
+            i++;
+          }
+        }
+        return result;
+      }
+
+      const strMatch = expr.match(/^(["'])((?:\\.|(?!\1).)*)\1$/);
+      if (strMatch) {
+        return strMatch[2]
+          .replaceAll('\\n', '\n')
+          .replaceAll('\\t', '\t')
+          .replaceAll('\\"', '"')
+          .replaceAll("\\'", "'");
+      }
+
+      const callMatch = expr.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\((.*)\)$/);
+      if (callMatch && (splitTopLevelCommas(callMatch[2]).length === 1 || callMatch[1] === 'range')) {
+        const fn = callMatch[1];
+        const rawArgs = callMatch[2].trim() === '' ? [] : splitTopLevelCommas(callMatch[2]);
+        const args = rawArgs.map((a) => evalPythonExpr(a, env, out));
+
+        if (fn === 'input') {
+          return pyInput(args[0] ?? '');
+        }
+        if (fn === 'len' && args.length === 1) {
+          if (Array.isArray(args[0]) || typeof args[0] === 'string') return args[0].length;
+          if (args[0] && typeof args[0] === 'object') return Object.keys(args[0]).length;
+        }
+        if (fn === 'int' && args.length === 1) {
+          const n = parseInt(args[0], 10);
+          if (Number.isNaN(n)) throw new Error(`ValueError: niepoprawna liczba całkowita "${args[0]}"`);
+          return n;
+        }
+        if (fn === 'float' && args.length === 1) {
+          const n = parseFloat(String(args[0]).replace(',', '.'));
+          if (Number.isNaN(n)) throw new Error(`ValueError: niepoprawna liczba zmiennoprzecinkowa "${args[0]}"`);
+          return n;
+        }
+        if (fn === 'str' && args.length === 1) return formatPythonValue(args[0]);
+        if (fn === 'bool' && args.length === 1) return Boolean(args[0]);
+        if (fn === 'type' && args.length === 1) {
+          if (Array.isArray(args[0])) return "<class 'list'>";
+          if (typeof args[0] === 'boolean') return "<class 'bool'>";
+          if (typeof args[0] === 'number') return Number.isInteger(args[0]) ? "<class 'int'>" : "<class 'float'>";
+          if (typeof args[0] === 'string') return "<class 'str'>";
+          return `<class '${typeof args[0]}'>`;
+        }
+        if (fn === 'range' && args.length >= 1 && args.length <= 3) {
+          let start = 0, stop = 0, step = 1;
+          if (args.length === 1) { stop = Number(args[0]); }
+          else if (args.length === 2) { start = Number(args[0]); stop = Number(args[1]); }
+          else { start = Number(args[0]); stop = Number(args[1]); step = Number(args[2]) || 1; }
+          const arr = [];
+          if (step > 0) for (let k = start; k < stop; k += step) arr.push(k);
+          else if (step < 0) for (let k = start; k > stop; k += step) arr.push(k);
+          return arr;
+        }
+      }
+
+      const mulMatch = expr.match(/^(.+?)\s*\*\s*(.+)$/);
+      if (mulMatch && !expr.includes('+') && !expr.includes('-') && !expr.includes('/')) {
+        const left = evalPythonExpr(mulMatch[1], env, out);
+        const right = evalPythonExpr(mulMatch[2], env, out);
+        if (typeof left === 'string' && typeof right === 'number') return left.repeat(Math.max(0, Math.floor(right)));
+        if (typeof right === 'string' && typeof left === 'number') return right.repeat(Math.max(0, Math.floor(left)));
+      }
+
+      const jsExpr = replaceOutsideStrings(expr, (chunk) =>
+        chunk
+          .replace(/\bTrue\b/g, 'true')
+          .replace(/\bFalse\b/g, 'false')
+          .replace(/\bNone\b/g, 'null')
+          .replace(/\band\b/g, '&&')
+          .replace(/\bor\b/g, '||')
+          .replace(/\bnot\s+/g, '!')
+          .replace(/===/g, '==')
+          .replace(/!==/g, '!=')
+          .replace(/==/g, '===')
+          .replace(/!=/g, '!==')
+      );
+
+      const fn = new Function('env', 'input', `with (env) { return (${jsExpr}); }`);
+      return fn(env, pyInput);
+    }
+
+    function getIndent(rawLine) {
+      const m = rawLine.match(/^([ \t]*)/);
+      return m ? m[1].replace(/\t/g, '    ').length : 0;
+    }
+
+    function executePythonLines(lines, startIdx, baseIndent, env, out) {
+      let i = startIdx;
+      while (i < lines.length) {
+        const raw = lines[i];
+        const trimmed = raw.trim();
+        if (!trimmed || trimmed.startsWith('#')) {
+          i++;
+          continue;
+        }
+        const indent = getIndent(raw);
+        if (indent < baseIndent) break;
+        if (indent > baseIndent) {
+          throw new Error(`Nieoczekiwane wcięcie w linii ${i + 1}.`);
+        }
+
+        const ifMatch = trimmed.match(/^if\s+(.+):$/);
+        if (ifMatch) {
+          const cond = Boolean(evalPythonExpr(ifMatch[1], env, out));
+          i++;
+          const blockStart = i;
+          while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#') || getIndent(lines[i]) > baseIndent)) {
+            i++;
+          }
+          let branchExecuted = false;
+          if (cond) {
+            executePythonLines(lines, blockStart, baseIndent + 4, env, out);
+            branchExecuted = true;
+          }
+
+          while (i < lines.length) {
+            const nextRaw = lines[i];
+            const nextTrim = nextRaw.trim();
+            if (!nextTrim || nextTrim.startsWith('#')) {
+              i++;
+              continue;
+            }
+            if (getIndent(nextRaw) !== baseIndent) break;
+
+            const elifMatch = nextTrim.match(/^elif\s+(.+):$/);
+            const elseMatch = nextTrim === 'else:';
+            if (!elifMatch && !elseMatch) break;
+
+            i++;
+            const subStart = i;
+            while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#') || getIndent(lines[i]) > baseIndent)) {
+              i++;
+            }
+            if (!branchExecuted) {
+              if (elifMatch && Boolean(evalPythonExpr(elifMatch[1], env, out))) {
+                executePythonLines(lines, subStart, baseIndent + 4, env, out);
+                branchExecuted = true;
+              } else if (elseMatch) {
+                executePythonLines(lines, subStart, baseIndent + 4, env, out);
+                branchExecuted = true;
+              }
+            }
+          }
+          continue;
+        }
+
+        const forMatch = trimmed.match(/^for\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+in\s+(.+):$/);
+        if (forMatch) {
+          const varName = forMatch[1];
+          const iterable = evalPythonExpr(forMatch[2], env, out);
+          i++;
+          const loopStart = i;
+          while (i < lines.length && (lines[i].trim() === '' || lines[i].trim().startsWith('#') || getIndent(lines[i]) > baseIndent)) {
+            i++;
+          }
+          const items = Array.isArray(iterable) ? iterable : typeof iterable === 'string' ? iterable.split('') : [];
+          for (const item of items) {
+            env[varName] = item;
+            executePythonLines(lines, loopStart, baseIndent + 4, env, out);
+          }
+          continue;
+        }
+
+        const printMatch = trimmed.match(/^print\((.*)\)$/);
+        if (printMatch) {
+          const inner = printMatch[1].trim();
+          if (inner === '') {
+            out.push('');
+          } else {
+            const parts = splitTopLevelCommas(inner).map((p) => formatPythonValue(evalPythonExpr(p, env, out)));
+            out.push(parts.join(' '));
+          }
+          i++;
+          continue;
+        }
+
+        const augAssignMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(\+=|-=|\*=|\/=)\s*(.+)$/);
+        if (augAssignMatch) {
+          const name = augAssignMatch[1];
+          const op = augAssignMatch[2];
+          const val = evalPythonExpr(augAssignMatch[3], env, out);
+          const cur = env[name];
+          if (op === '+=') env[name] = typeof cur === 'string' || typeof val === 'string' ? String(cur ?? '') + String(val ?? '') : Number(cur ?? 0) + Number(val);
+          else if (op === '-=') env[name] = Number(cur ?? 0) - Number(val);
+          else if (op === '*=') env[name] = typeof cur === 'string' ? cur.repeat(Number(val)) : Number(cur ?? 0) * Number(val);
+          else if (op === '/=') env[name] = Number(cur ?? 0) / Number(val);
+          i++;
+          continue;
+        }
+
+        const assignMatch = trimmed.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(.+)$/);
+        if (assignMatch) {
+          env[assignMatch[1]] = evalPythonExpr(assignMatch[2], env, out);
+          i++;
+          continue;
+        }
+
+        evalPythonExpr(trimmed, env, out);
+        i++;
+      }
+    }
+
+    function runSimplePythonPreview(blockId, code) {
+      const env = {};
+      const out = [];
+      try {
+        const lines = code.replaceAll('\r\n', '\n').split('\n');
+        executePythonLines(lines, 0, 0, env, out);
+        state.consoleOutputs[blockId] = out.length ? out.join('\n') : '(Kod wykonał się bez wypisania tekstu print)';
+      } catch (err) {
+        state.consoleOutputs[blockId] = `Błąd uruchomienia: ${err?.message || 'sprawdź składnię kodu'}`;
+      }
+      render();
+    }
+
+    function handleImageFileUpload(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.builder.imgUrl = String(reader.result || '');
+        render();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function makeDefaultBlock(type, lessonTitle = 'Temat') {
+      const id = 'b-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+      if (type === 'flashcards') {
+        return {
+          id,
+          type: 'flashcards',
+          title: 'Karty powtórkowe',
+          cards: [
+            { id: 'c-' + Date.now() + '-1', front: 'Nowe pojęcie', back: 'Krótka definicja.' },
+            { id: 'c-' + Date.now() + '-2', front: 'Przykład', back: 'Zastosowanie w kodzie.' }
+          ]
+        };
+      }
+      if (type === 'code') {
+        return {
+          id,
+          type: 'code',
+          title: 'Przykład kodu',
+          code: 'print("Zadanie z Python Avenue!")'
+        };
+      }
+      if (type === 'img') {
+        return {
+          id,
+          type: 'img',
+          title: 'Obraz poglądowy',
+          src: ''
+        };
+      }
+      if (type === 'link') {
+        return {
+          id,
+          type: 'link',
+          title: 'Zadania praktyczne EACodes',
+          url: PRACTICE_URL
+        };
+      }
+      if (type === 'quiz') {
+        return {
+          id,
+          type: 'quiz',
+          question: 'Nowe pytanie testowe',
+          options: ['Odpowiedź A', 'Odpowiedź B', 'Odpowiedź C', 'Odpowiedź D'],
+          correctIndex: 0,
+          explanation: 'Wyjaśnienie poprawnej odpowiedzi.'
+        };
+      }
+      if (type === 'mindmap') {
+        return {
+          id,
+          type: 'mindmap',
+          title: 'Mapa myśli',
+          center: lessonTitle || 'Temat główny',
+          branches: [
+            {
+              id: makeNodeId(),
+              label: 'Odnoga lewa',
+              children: [
+                { id: makeNodeId(), label: 'Pododnoga 1.1', children: [] },
+                { id: makeNodeId(), label: 'Pododnoga 1.2', children: [] }
+              ]
+            },
+            {
+              id: makeNodeId(),
+              label: 'Odnoga prawa',
+              children: [
+                { id: makeNodeId(), label: 'Pododnoga 2.1', children: [] }
+              ]
+            }
+          ]
+        };
+      }
+      return {
+        id,
+        type: 'text',
+        title: 'Notatka',
+        content: 'Treść sekcji tekstowej.'
+      };
+    }
+
+    function addBlockToEditDraft() {
+      if (!state.editDraft) return;
+      if (!Array.isArray(state.editDraft.blocks)) state.editDraft.blocks = [];
+      state.editDraft.blocks.push(makeDefaultBlock(state.newEditBlockType, state.editDraft.title));
+      render();
+    }
+
+    function startEditingLesson(lessonId) {
+      if (!state.isTeacherUnlocked) return;
+      const lesson = state.course.lessons.find((l) => l.id === lessonId);
+      if (!lesson) return;
+      state.editingLessonId = lesson.id;
+      const draft = structuredClone(lesson);
+      draft.blocks = (draft.blocks || []).map(normalizeBlock);
+      state.editDraft = draft;
+      render();
+    }
+
+    function saveEditedLesson() {
+      if (!state.isTeacherUnlocked || !state.editingLessonId || !state.editDraft) return;
+      const idx = state.course.lessons.findIndex((l) => l.id === state.editingLessonId);
+      if (idx !== -1) {
+        state.editDraft.title = (state.editDraft.title || '').trim() || 'Lekcja bez tytułu';
+        state.editDraft.summary = (state.editDraft.summary || '').trim();
+        state.editDraft.blocks = (state.editDraft.blocks || []).map((blk) => {
+          if (blk.type === 'quiz') {
+            const opts = Array.isArray(blk.options) && blk.options.length ? blk.options : ['Opcja 1'];
+            const safeIdx = Math.min(Math.max(Number(blk.correctIndex) || 0, 0), opts.length - 1);
+            return { ...blk, options: opts, correctIndex: safeIdx };
+          }
+          return normalizeBlock(blk);
+        });
+        state.course.lessons[idx] = state.editDraft;
+        saveCourse();
+      }
+      state.editingLessonId = null;
+      state.editDraft = null;
+      render();
+    }
+
+    function deleteLesson(lessonId) {
+      if (!state.isTeacherUnlocked) return;
+      const lesson = state.course.lessons.find((l) => l.id === lessonId);
+      if (!lesson) return;
+      if (!confirm(`Czy na pewno usunąć lekcję: "${lesson.title}"?`)) return;
+
+      state.course.lessons = state.course.lessons.filter((l) => l.id !== lessonId);
+      if (state.editingLessonId === lessonId) {
+        state.editingLessonId = null;
+        state.editDraft = null;
+      }
+      if (state.activeLessonId === lessonId) {
+        state.activeLessonId = getVisibleLessons()[0]?.id || state.course.lessons[0]?.id || null;
+      }
+      saveCourse();
+      render();
+    }
+
+    function createNewLesson() {
+      if (!state.isTeacherUnlocked) return;
+      const title = state.builder.title.trim();
+      if (!title) return;
+
+      const blocks = [];
+      const bType = state.builder.blockType;
+      const idBase = 'b-' + Date.now();
+
+      if (bType === 'text') {
+        blocks.push({
+          id: idBase,
+          type: 'text',
+          title: state.builder.textTitle.trim() || 'Notatka',
+          content: state.builder.textContent.trim() || 'Treść lekcji.'
+        });
+      } else if (bType === 'code') {
+        blocks.push({
+          id: idBase,
+          type: 'code',
+          title: state.builder.codeTitle.trim() || 'Przykład kodu',
+          code: state.builder.codeContent || 'print("Cześć!")'
+        });
+      } else if (bType === 'img') {
+        blocks.push({
+          id: idBase,
+          type: 'img',
+          title: state.builder.imgTitle.trim() || 'Obraz poglądowy',
+          src: state.builder.imgUrl.trim()
+        });
+      } else if (bType === 'link') {
+        blocks.push({
+          id: idBase,
+          type: 'link',
+          title: state.builder.linkTitle.trim() || 'Przydatny link',
+          url: state.builder.linkUrl.trim() || PRACTICE_URL
+        });
+      } else if (bType === 'quiz') {
+        const opts = state.builder.quizOptions.map((o, idx) => o.trim() || `Opcja ${idx + 1}`);
+        blocks.push({
+          id: idBase,
+          type: 'quiz',
+          question: state.builder.quizQuestion.trim() || 'Pytanie testowe',
+          options: opts,
+          correctIndex: Number(state.builder.quizCorrect) || 0,
+          explanation: state.builder.quizExplanation.trim() || 'Wyjaśnienie odpowiedzi.'
+        });
+      } else if (bType === 'mindmap') {
+        blocks.push({
+          id: idBase,
+          type: 'mindmap',
+          title: state.builder.mindTitle.trim() || 'Mapa myśli',
+          center: state.builder.mindCenter.trim() || title,
+          branches: structuredClone(state.builder.mindBranches || []).map(normalizeMindNode)
+        });
+      } else if (bType === 'flashcards') {
+        const cards = state.builder.cardsText
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line, idx) => {
+            const [front, back] = line.split('|');
+            return {
+              id: `c-${Date.now()}-${idx}`,
+              front: (front || `Karta ${idx + 1}`).trim(),
+              back: (back || 'Odpowiedź').trim()
+            };
+          });
+        blocks.push({
+          id: idBase,
+          type: 'flashcards',
+          title: 'Fiszki',
+          cards: cards.length ? cards : [{ id: `c-${Date.now()}`, front: 'Pytanie', back: 'Odpowiedź' }]
+        });
+      }
+
+      const newLesson = {
+        id: 'lesson-' + Date.now(),
+        title,
+        summary: state.builder.summary.trim() || 'Nowa lekcja w Python Avenue.',
+        published: Boolean(state.builder.published),
+        completed: false,
+        blocks
+      };
+
+      state.course.lessons.push(newLesson);
+      state.activeLessonId = newLesson.id;
+      state.builder.open = false;
+      state.builder.title = '';
+      state.builder.summary = '';
+      saveCourse();
+      render();
+    }
+
+    function renderSubtree(node, direction = 'right') {
+      const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+      const isLeft = direction === 'left';
+
+      const nodePill = `
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-gold-400/75 bg-white dark:bg-stone-900 text-royal-900 dark:text-stone-100 text-xs font-semibold shadow-xs whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-gradient-to-tr from-royal-600 to-gold-400 shrink-0"></span>
+          <span>${escapeHtml(node.label)}</span>
+        </div>
+      `;
+
+      if (!hasChildren) {
+        return `<div class="flex items-center">${nodePill}</div>`;
+      }
+
+      const childrenHtml = `
+        <div class="flex flex-col justify-center gap-2.5 ${isLeft ? 'pr-3 mr-1 border-r-2 border-gold-400/70' : 'pl-3 ml-1 border-l-2 border-gold-400/70'}">
+          ${node.children.map((ch) => `
+            <div class="flex items-center ${isLeft ? 'justify-end' : 'justify-start'}">
+              ${isLeft ? `${renderSubtree(ch, 'left')}<span class="w-2.5 h-0.5 bg-gold-400/80 shrink-0"></span>` : `<span class="w-2.5 h-0.5 bg-gold-400/80 shrink-0"></span>${renderSubtree(ch, 'right')}`}
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      return `
+        <div class="flex items-center ${isLeft ? 'flex-row-reverse' : 'flex-row'}">
+          ${nodePill}
+          ${childrenHtml}
+        </div>
+      `;
+    }
+
+    function renderMainBranchColumn(entries, direction = 'right') {
+      const isLeft = direction === 'left';
+      if (!entries.length) {
+        return `<div class="w-full md:w-56 flex items-center ${isLeft ? 'md:justify-end' : 'md:justify-start'} text-xs text-stone-400 italic">Brak odnóg po tej stronie</div>`;
+      }
+      return `
+        <div class="flex flex-col justify-center gap-3.5">
+          ${entries.map(({ node }) => {
+            const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+            const branchCard = `
+              <div class="rounded-2xl border-2 border-gold-400/80 bg-gradient-to-br from-white via-royal-50/60 to-gold-100/30 dark:from-stone-900 dark:via-royal-950/70 dark:to-stone-900 px-3.5 py-2 shadow-sm">
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-royal-800 dark:text-gold-300 whitespace-nowrap">
+                  <span class="text-gold-500">◆</span>
+                  <span>${escapeHtml(node.label)}</span>
+                </div>
+              </div>
+            `;
+
+            const kidsHtml = hasChildren ? `
+              <div class="flex flex-col justify-center gap-2 ${isLeft ? 'pr-3 mr-1 border-r-2 border-gold-500/70' : 'pl-3 ml-1 border-l-2 border-gold-500/70'}">
+                ${node.children.map((ch) => `
+                  <div class="flex items-center ${isLeft ? 'justify-end' : 'justify-start'}">
+                    ${isLeft ? `${renderSubtree(ch, 'left')}<span class="w-2.5 h-0.5 bg-gold-500/80 shrink-0"></span>` : `<span class="w-2.5 h-0.5 bg-gold-500/80 shrink-0"></span>${renderSubtree(ch, 'right')}`}
+                  </div>
+                `).join('')}
+              </div>
+            ` : '';
+
+            return `
+              <div class="flex items-center ${isLeft ? 'justify-end' : 'justify-start'}">
+                ${isLeft
+                  ? `${kidsHtml}${hasChildren ? '<span class="w-3 h-0.5 bg-gold-500/80 shrink-0"></span>' : ''}${branchCard}<span class="hidden sm:inline-block w-4 h-0.5 bg-gold-400/80 shrink-0"></span>`
+                  : `<span class="hidden sm:inline-block w-4 h-0.5 bg-gold-400/80 shrink-0"></span>${branchCard}${hasChildren ? '<span class="w-3 h-0.5 bg-gold-500/80 shrink-0"></span>' : ''}${kidsHtml}`
+                }
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderCentralMindMapView(normalized) {
+      const branches = Array.isArray(normalized.branches) ? normalized.branches : [];
+      const leftEntries = [];
+      const rightEntries = [];
+
+      branches.forEach((node, idx) => {
+        if (idx % 2 === 0) rightEntries.push({ node, idx });
+        else leftEntries.push({ node, idx });
+      });
+
+      return `
+        <div class="mindmap-canvas rounded-2xl border border-gold-300/60 dark:border-royal-800 bg-royal-50/35 dark:bg-stone-950/60 p-4 sm:p-6 overflow-x-auto">
+          <div class="min-w-max mx-auto flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-2 py-2">
+            ${renderMainBranchColumn(leftEntries, 'left')}
+
+            <div class="flex items-center justify-center px-2 my-2 sm:my-0 shrink-0">
+              <div class="px-6 py-3.5 rounded-full card-gold-sheen text-gold-100 border-2 border-gold-400 ring-4 ring-gold-300/25 font-extrabold text-sm sm:text-base shadow-lg text-center">
+                ✦ ${escapeHtml(normalized.center || 'Temat główny')}
+              </div>
+            </div>
+
+            ${renderMainBranchColumn(rightEntries, 'right')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMindMapEditorNodes(nodes, scope, blockIndex, parentPath = '', depth = 0) {
+      if (!Array.isArray(nodes) || !nodes.length) {
+        return `<div class="text-[11px] text-stone-500 italic">Brak odnóg — kliknij „+ Dodaj odnogę główną”.</div>`;
+      }
+      return `
+        <div class="${depth > 0 ? 'pl-4 mt-2 border-l-2 border-gold-400/60 space-y-2' : 'space-y-2.5'}">
+          ${nodes.map((node, idx) => {
+            const currentPath = parentPath ? `${parentPath}.${idx}` : `${idx}`;
+            return `
+              <div class="rounded-xl border border-gold-300/70 dark:border-royal-800 bg-white/90 dark:bg-stone-900/90 p-2.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-royal-700 dark:text-gold-300 px-1.5">
+                    ${depth === 0 ? '◆' : '↳'}
+                  </span>
+                  <input
+                    data-mind-label="true"
+                    data-scope="${scope}"
+                    data-block-index="${blockIndex}"
+                    data-node-path="${currentPath}"
+                    value="${escapeHtml(node.label)}"
+                    placeholder="Nazwa odnogi..."
+                    class="flex-1 min-w-[140px] px-2.5 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    data-action="mind-add-child"
+                    data-scope="${scope}"
+                    data-block-index="${blockIndex}"
+                    data-node-path="${currentPath}"
+                    class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/50"
+                    title="Dodaj kolejną odnogę do tego elementu"
+                  >
+                    + Pododnoga
+                  </button>
+                  <button
+                    type="button"
+                    data-action="mind-delete-node"
+                    data-scope="${scope}"
+                    data-block-index="${blockIndex}"
+                    data-node-path="${currentPath}"
+                    class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                    title="Usuń tę odnogę wraz z pododnogami"
+                  >
+                    ✕
+                  </button>
+                </div>
+                ${Array.isArray(node.children) && node.children.length
+                  ? renderMindMapEditorNodes(node.children, scope, blockIndex, currentPath, depth + 1)
+                  : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderLockScreen(remainingSeconds) {
+      return `
+        <div class="min-h-screen w-full flex items-center justify-center p-6 bg-gradient-to-br from-royal-950 via-royal-900 to-stone-950 text-white">
+          <div class="max-w-md w-full rounded-3xl border-2 border-gold-400/80 bg-white/95 dark:bg-stone-900/95 text-stone-900 dark:text-stone-100 p-8 shadow-2xl text-center space-y-4">
+            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-royal-700 text-gold-300 border border-gold-400/60 text-2xl font-bold shadow">
+              ✦
+            </div>
+            <h1 class="text-2xl font-extrabold tracking-tight text-royal-800 dark:text-gold-300">
+              Nie hakuj czyjejś pracy!
+            </h1>
+            <p class="text-sm text-stone-600 dark:text-stone-300">
+              Strona jest czasowo ukryta po 3 nieudanych próbach wpisania kodu nauczyciela.
+            </p>
+            <div class="py-3 px-4 rounded-2xl bg-royal-50 dark:bg-royal-950/70 border border-gold-400/50">
+              <div class="text-xs uppercase tracking-wider text-royal-700 dark:text-gold-300 font-semibold">
+                Pozostały czas blokady
+              </div>
+              <div class="text-3xl font-extrabold text-royal-800 dark:text-gold-400 mt-1">
+                ${remainingSeconds} s
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBlock(block) {
+      if (block.type === 'text') {
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm">
+            <h3 class="text-base font-bold mb-2 text-royal-700 dark:text-gold-300">${escapeHtml(block.title || 'Tekst')}</h3>
+            <p class="text-sm leading-relaxed text-stone-700 dark:text-stone-300 whitespace-pre-line">${escapeHtml(block.content)}</p>
+          </div>
+        `;
+      }
+
+      if (block.type === 'code') {
+        const output = state.consoleOutputs[block.id];
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h3 class="text-base font-bold text-royal-800 dark:text-gold-300">${escapeHtml(block.title || 'Kod Python')}</h3>
+              <button data-action="run-code" data-block-id="${escapeHtml(block.id)}"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/50 transition shadow-sm">
+                ▶ Uruchom
+              </button>
+            </div>
+            <pre class="bg-royal-950 text-gold-200 text-xs sm:text-sm p-4 rounded-xl overflow-x-auto font-mono border border-gold-500/30"><code>${escapeHtml(block.code)}</code></pre>
+            ${output !== undefined ? `
+              <div class="mt-3 bg-royal-50 dark:bg-stone-950 border border-gold-400/50 rounded-xl p-3">
+                <div class="text-[11px] uppercase tracking-wider text-royal-700 dark:text-gold-300 font-semibold mb-1">Konsola</div>
+                <pre class="text-xs font-mono text-stone-800 dark:text-stone-200 whitespace-pre-wrap">${escapeHtml(output)}</pre>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      if (block.type === 'img') {
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm">
+            <h3 class="text-base font-bold mb-3 text-royal-800 dark:text-gold-300">${escapeHtml(block.title || 'Obraz')}</h3>
+            ${block.src ? `
+              <img src="${escapeHtml(block.src)}" alt="${escapeHtml(block.title || 'Obraz')}"
+                data-action="open-lightbox" data-src="${escapeHtml(block.src)}"
+                class="max-h-80 rounded-xl border-2 border-gold-400/60 cursor-zoom-in object-contain bg-royal-50/40 dark:bg-stone-950" />
+            ` : `
+              <div class="p-6 rounded-xl border border-dashed border-gold-400/60 text-sm text-stone-500">
+                Brak podanego adresu lub pliku obrazu.
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      if (block.type === 'link') {
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs uppercase tracking-wider text-gold-600 dark:text-gold-400 font-bold">Materiał zewnętrzny</div>
+              <div class="text-base font-bold mt-0.5 text-royal-800 dark:text-white">${escapeHtml(block.title || 'Link')}</div>
+              <div class="text-xs text-stone-500 break-all mt-0.5">${escapeHtml(block.url)}</div>
+            </div>
+            <a href="${escapeHtml(block.url)}" target="_blank" rel="noopener noreferrer"
+              class="px-4 py-2 rounded-xl text-sm font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60 transition">
+              Otwórz link ↗
+            </a>
+          </div>
+        `;
+      }
+
+      if (block.type === 'quiz') {
+        const chosen = state.selectedAnswers[block.id];
+        const hasAnswered = chosen !== undefined;
+        const isCorrect = chosen === block.correctIndex;
+
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm">
+            <div class="text-xs uppercase tracking-wider text-gold-600 dark:text-gold-400 font-bold mb-1">Pytanie testowe</div>
+            <pre class="text-sm font-bold whitespace-pre-wrap mb-4 font-sans text-royal-900 dark:text-stone-100">${escapeHtml(block.question)}</pre>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${(block.options || []).map((opt, idx) => {
+                let btnStyle = 'border-stone-200 dark:border-stone-700 hover:border-gold-500 bg-royal-50/40 dark:bg-stone-800/60';
+                if (hasAnswered) {
+                  if (idx === block.correctIndex) {
+                    btnStyle = 'border-royal-600 bg-royal-100 dark:bg-royal-900/70 text-royal-900 dark:text-gold-200 font-semibold';
+                  } else if (idx === chosen) {
+                    btnStyle = 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200';
+                  }
+                }
+                return `
+                  <button data-action="answer-quiz" data-block-id="${escapeHtml(block.id)}" data-option-index="${idx}"
+                    class="text-left px-4 py-2.5 rounded-xl border text-sm transition ${btnStyle}">
+                    ${escapeHtml(opt)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${hasAnswered ? `
+              <div class="mt-4 p-3 rounded-xl text-xs sm:text-sm ${isCorrect ? 'bg-royal-50 dark:bg-royal-900/60 border border-gold-400/50 text-royal-900 dark:text-gold-200' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200'}">
+                <strong>${isCorrect ? 'Świetnie!' : 'Nie tym razem.'}</strong> ${escapeHtml(block.explanation || '')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      if (block.type === 'mindmap') {
+        const normalized = normalizeBlock(block);
+        return `
+          <div class="bg-white dark:bg-stone-900 border border-gold-300/60 dark:border-royal-800 rounded-2xl p-5 shadow-sm">
+            <h3 class="text-base font-bold mb-3 text-royal-800 dark:text-gold-300">${escapeHtml(normalized.title || 'Mapa myśli')}</h3>
+            ${renderCentralMindMapView(normalized)}
+          </div>
+        `;
+      }
+
+      if (block.type === 'flashcards') {
+        const cards = block.cards || [];
+        return `
+          <div class="bg-gradient-to-br from-white via-royal-50/40 to-gold-100/40 dark:from-stone-900 dark:via-royal-950/40 dark:to-stone-900 border border-gold-400/70 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-royal-800 dark:text-gold-300">${escapeHtml(block.title || 'Fiszki')}</h3>
+              <span class="text-xs font-medium text-gold-600 dark:text-gold-400">Kliknij kartę, aby odwrócić</span>
+            </div>
+            <div class="flex flex-wrap justify-center gap-5">
+              ${cards.map((card, i) => {
+                const key = `${block.id}:${card.id}`;
+                const flipped = Boolean(state.flippedCards[key]);
+                return `
+                  <div data-action="flip-card" data-card-key="${escapeHtml(key)}"
+                    class="w-48 h-72 perspective-1000 cursor-pointer select-none group">
+                    <div class="relative w-full h-full duration-500 preserve-3d transition-transform ${flipped ? 'rotate-y-180' : ''}">
+                      <div class="absolute inset-0 backface-hidden rounded-2xl border-2 border-gold-400 ring-2 ring-gold-300/40 card-gold-sheen p-4 flex flex-col justify-between shadow-lg text-white">
+                        <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-gold-300 border-b border-gold-400/30 pb-1.5">
+                          <span>✦ #${i + 1}</span>
+                          <span>ROYAL</span>
+                        </div>
+                        <div class="text-center font-extrabold text-base text-gold-100 px-1 drop-shadow-sm">
+                          ${escapeHtml(card.front)}
+                        </div>
+                        <div class="text-[11px] font-semibold text-center text-gold-300 bg-black/20 rounded-lg py-1 border border-gold-400/30">
+                          Obróć kartę ↻
+                        </div>
+                      </div>
+                      <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-2xl border-2 border-gold-500 ring-2 ring-royal-600/20 card-ivory-gold p-4 flex flex-col justify-between shadow-lg text-royal-950">
+                        <div class="flex items-center justify-between text-[11px] font-bold tracking-wider text-royal-700 border-b border-gold-400/50 pb-1.5">
+                          <span>✦ #${i + 1}</span>
+                          <span>ODPOWIEDŹ</span>
+                        </div>
+                        <div class="text-center text-xs sm:text-sm font-semibold leading-relaxed text-royal-900 px-1">
+                          ${escapeHtml(card.back)}
+                        </div>
+                        <div class="text-[11px] font-bold text-center text-royal-700 bg-royal-100/80 rounded-lg py-1 border border-gold-400/50">
+                          Wróć do przodu ↺
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderPracticeFooter() {
+      return `
+        <div class="card-gold-sheen text-white border-2 border-gold-400 rounded-2xl p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-gold-300">
+              ✦ Koniec lekcji
+            </div>
+            <h3 class="text-base font-extrabold text-white">
+              Teraz przejdź do zadań praktycznych!
+            </h3>
+            <p class="text-xs text-royal-100/90">
+              Sprawdź swoją wiedzę w praktyce na platformie zadań EACodes.
+            </p>
+          </div>
+          <a href="${escapeHtml(PRACTICE_URL)}" target="_blank" rel="noopener noreferrer"
+            class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-gold-400 hover:bg-gold-300 text-royal-950 border border-gold-200 transition shadow">
+            Przejdź do zadań praktycznych ↗
+          </a>
+        </div>
+      `;
+    }
+
+    function renderTeacherBackupBar() {
+      if (!state.isTeacherUnlocked) return '';
+      return `
+        <div class="bg-white dark:bg-stone-900 border border-gold-400/70 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-royal-800 dark:text-gold-300">
+              Bezpieczna kopia zapasowa lekcji
+            </div>
+            <p class="text-xs text-stone-500">
+              Zapisz plik JSON (okno startuje w folderze Dokumenty) lub skopiuj INITIAL_DATA do pliku index.html.
+            </p>
+            ${state.backupNotice ? `
+              <div class="text-xs font-semibold text-royal-700 dark:text-gold-300 mt-1">${escapeHtml(state.backupNotice)}</div>
+            ` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-action="export-json"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60 transition">
+              ⬇ Eksportuj JSON
+            </button>
+            <button data-action="trigger-import-json"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-royal-50 hover:bg-royal-100 text-royal-900 border border-gold-400/60 transition">
+              ⬆ Importuj JSON
+            </button>
+            <button data-action="copy-initial-data"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-royal-950 border border-gold-400 transition">
+              Kopiuj INITIAL_DATA
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherCodeModal() {
+      if (!state.codeModalOpen || state.isTeacherUnlocked || getRemainingLockSeconds() > 0) return '';
+
+      return `
+        <div class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-stone-900 border-2 border-gold-400/80 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-royal-800 dark:text-gold-300">Panel nauczyciela</h2>
+              <button data-action="close-code-modal" class="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 text-xl leading-none">×</button>
+            </div>
+            <p class="text-xs text-stone-600 dark:text-stone-300">
+              Wpisz tajny kod nauczyciela, aby odblokować tworzenie, edycję i usuwanie lekcji.
+            </p>
+            <input type="password" data-bind-code="true" value="${escapeHtml(state.codeInput)}"
+              placeholder="Wpisz tajny kod..."
+              class="w-full px-3 py-2 rounded-xl border border-gold-400/70 bg-white dark:bg-stone-950 text-sm focus:outline-none focus:ring-2 focus:ring-gold-400" />
+            ${state.codeError ? `
+              <div class="text-xs font-semibold text-rose-600 dark:text-rose-400">${escapeHtml(state.codeError)}</div>
+            ` : ''}
+            <div class="flex justify-end gap-2 pt-1">
+              <button data-action="close-code-modal" class="px-3 py-1.5 rounded-xl text-xs border border-stone-300 dark:border-stone-700">Zamknij</button>
+              <button data-action="submit-teacher-code" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60">Odblokuj</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderEditLessonModal() {
+      if (!state.editingLessonId || !state.editDraft || !state.isTeacherUnlocked) return '';
+      const d = state.editDraft;
+
+      return `
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-stone-900 border-2 border-gold-400/70 rounded-2xl max-w-3xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-royal-800 dark:text-gold-300">Edycja lekcji</h2>
+              <button data-action="cancel-edit-lesson" class="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 text-xl leading-none">×</button>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium mb-1">Tytuł lekcji</label>
+              <input data-edit-field="title" value="${escapeHtml(d.title)}" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium mb-1">Opis</label>
+              <input data-edit-field="summary" value="${escapeHtml(d.summary)}" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            </div>
+
+            <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input type="checkbox" data-edit-field="published" ${d.published !== false ? 'checked' : ''} />
+              <span>Widoczna dla ucznia (opublikowana)</span>
+            </label>
+
+            <div class="p-3.5 rounded-xl border border-gold-400/50 bg-royal-50/50 dark:bg-royal-950/40 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-royal-800 dark:text-gold-300">Dodaj nowy blok do lekcji:</span>
+              <div class="flex items-center gap-2">
+                <select data-bind-edit-new-block="true" class="px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs">
+                  <option value="mindmap" ${state.newEditBlockType === 'mindmap' ? 'selected' : ''}>Mapa myśli</option>
+                  <option value="flashcards" ${state.newEditBlockType === 'flashcards' ? 'selected' : ''}>Fiszki</option>
+                  <option value="text" ${state.newEditBlockType === 'text' ? 'selected' : ''}>Tekst</option>
+                  <option value="code" ${state.newEditBlockType === 'code' ? 'selected' : ''}>Kod</option>
+                  <option value="img" ${state.newEditBlockType === 'img' ? 'selected' : ''}>Obraz (img)</option>
+                  <option value="link" ${state.newEditBlockType === 'link' ? 'selected' : ''}>Link</option>
+                  <option value="quiz" ${state.newEditBlockType === 'quiz' ? 'selected' : ''}>Pytania testowe</option>
+                </select>
+                <button data-action="add-edit-block" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/50">
+                  + Dodaj blok
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-3 pt-1">
+              <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Bloki w lekcji</div>
+              ${(d.blocks || []).map((blk, bIdx) => `
+                <div class="p-3.5 rounded-xl border border-stone-200 dark:border-stone-800 bg-royal-50/40 dark:bg-stone-950 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase text-royal-700 dark:text-gold-300">${escapeHtml(blk.type)}</span>
+                    <button data-action="remove-edit-block" data-block-index="${bIdx}" class="text-xs text-rose-600 hover:underline">Usuń blok</button>
+                  </div>
+                  ${blk.type === 'text' ? `
+                    <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || '')}" placeholder="Tytuł" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    <textarea data-edit-block="${bIdx}" data-prop="content" rows="3" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs">${escapeHtml(blk.content || '')}</textarea>
+                  ` : ''}
+                  ${blk.type === 'code' ? `
+                    <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || '')}" placeholder="Tytuł" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    <textarea data-edit-block="${bIdx}" data-prop="code" rows="4" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-royal-950 text-gold-200 font-mono text-xs">${escapeHtml(blk.code || '')}</textarea>
+                  ` : ''}
+                  ${blk.type === 'quiz' ? `
+                    <div>
+                      <label class="block text-[11px] font-semibold mb-1">Treść pytania</label>
+                      <textarea data-edit-block="${bIdx}" data-prop="question" rows="2" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs">${escapeHtml(blk.question || '')}</textarea>
+                    </div>
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-semibold">Odpowiedzi (zaznacz poprawną):</span>
+                        <button data-action="add-quiz-option" data-block-index="${bIdx}"
+                          class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/50">
+                          + Dodaj odpowiedź
+                        </button>
+                      </div>
+                      ${(blk.options || []).map((opt, oIdx) => `
+                        <div class="flex items-center gap-2">
+                          <input type="radio" name="correct-opt-${bIdx}" data-edit-quiz-correct="${bIdx}" data-opt-index="${oIdx}"
+                            ${Number(blk.correctIndex) === oIdx ? 'checked' : ''} title="Poprawna odpowiedź" />
+                          <input data-edit-quiz-opt="${bIdx}" data-opt-index="${oIdx}" value="${escapeHtml(opt)}"
+                            placeholder="Odpowiedź ${oIdx + 1}"
+                            class="flex-1 px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                          ${(blk.options || []).length > 1 ? `
+                            <button data-action="remove-quiz-option" data-block-index="${bIdx}" data-opt-index="${oIdx}"
+                              class="px-2 py-1 text-xs text-rose-600 hover:underline" title="Usuń odpowiedź">✕</button>
+                          ` : ''}
+                        </div>
+                      `).join('')}
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold mb-1">Wyjaśnienie po odpowiedzi</label>
+                      <input data-edit-block="${bIdx}" data-prop="explanation" value="${escapeHtml(blk.explanation || '')}" placeholder="Wyjaśnienie" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    </div>
+                  ` : ''}
+                  ${blk.type === 'link' ? `
+                    <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    <input data-edit-block="${bIdx}" data-prop="url" value="${escapeHtml(blk.url || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                  ` : ''}
+                  ${blk.type === 'img' ? `
+                    <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || '')}" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    <input data-edit-block="${bIdx}" data-prop="src" value="${escapeHtml(blk.src || '')}" placeholder="URL obrazu" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                  ` : ''}
+                  ${blk.type === 'flashcards' ? `
+                    <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || 'Karty powtórkowe')}" placeholder="Tytuł fiszek" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                    <div class="text-[11px] text-stone-500">Każda linia to jedna fiszka: <code>Przód | Tył</code></div>
+                    <textarea data-edit-flashcards="${bIdx}" rows="4" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs">${escapeHtml((blk.cards || []).map((c) => `${c.front} | ${c.back}`).join('\n'))}</textarea>
+                  ` : ''}
+                  ${blk.type === 'mindmap' ? `
+                    <div class="space-y-2.5">
+                      <div>
+                        <label class="block text-[11px] font-semibold mb-1">Nagłówek sekcji mapy myśli</label>
+                        <input data-edit-block="${bIdx}" data-prop="title" value="${escapeHtml(blk.title || 'Mapa myśli')}" placeholder="Nagłówek" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs" />
+                      </div>
+                      <div class="p-3 rounded-xl bg-royal-100/70 dark:bg-royal-950/70 border border-gold-400/70 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-[11px] font-bold uppercase tracking-wider text-royal-800 dark:text-gold-300">Temat główny (środek mapy)</span>
+                          <button type="button" data-action="mind-add-root" data-scope="edit" data-block-index="${bIdx}"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60">
+                            + Dodaj odnogę główną
+                          </button>
+                        </div>
+                        <input data-edit-block="${bIdx}" data-prop="center" value="${escapeHtml(blk.center || '')}" placeholder="Temat centralny"
+                          class="w-full px-2.5 py-1.5 rounded-lg border border-gold-400/70 bg-white dark:bg-stone-900 text-xs font-bold" />
+                      </div>
+                      <div class="space-y-1.5">
+                        <div class="text-[11px] font-semibold text-stone-600 dark:text-stone-300">
+                          Odnogi i pododnogi (rozkładają się naprzemiennie na lewo i prawo od centrum):
+                        </div>
+                        ${renderMindMapEditorNodes(blk.branches || [], 'edit', bIdx, '', 0)}
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2">
+              <button data-action="cancel-edit-lesson" class="px-4 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700">Anuluj</button>
+              <button data-action="save-edit-lesson" class="px-4 py-2 rounded-xl text-sm font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60">Zapisz zmiany</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBuilderModal() {
+      if (!state.builder.open || !state.isTeacherUnlocked) return '';
+      const b = state.builder;
+
+      let typeFields = '';
+      if (b.blockType === 'text') {
+        typeFields = `
+          <input data-bind="textTitle" value="${escapeHtml(b.textTitle)}" placeholder="Nagłówek sekcji tekstowej" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <textarea data-bind="textContent" rows="4" placeholder="Treść wyjaśnienia..." class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm">${escapeHtml(b.textContent)}</textarea>
+        `;
+      } else if (b.blockType === 'code') {
+        typeFields = `
+          <input data-bind="codeTitle" value="${escapeHtml(b.codeTitle)}" placeholder="Tytuł przykładu kodu" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <textarea data-bind="codeContent" rows="5" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-royal-950 text-gold-200 font-mono text-xs">${escapeHtml(b.codeContent)}</textarea>
+        `;
+      } else if (b.blockType === 'img') {
+        typeFields = `
+          <input data-bind="imgTitle" value="${escapeHtml(b.imgTitle)}" placeholder="Podpis obrazu" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <input data-bind="imgUrl" value="${escapeHtml(b.imgUrl)}" placeholder="Wklej adres URL obrazu (https://...)" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <input type="file" accept="image/*" data-action="upload-image" class="text-xs text-stone-500" />
+        `;
+      } else if (b.blockType === 'link') {
+        typeFields = `
+          <input data-bind="linkTitle" value="${escapeHtml(b.linkTitle)}" placeholder="Nazwa linku" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <input data-bind="linkUrl" value="${escapeHtml(b.linkUrl)}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+        `;
+      } else if (b.blockType === 'quiz') {
+        typeFields = `
+          <input data-bind="quizQuestion" value="${escapeHtml(b.quizQuestion)}" placeholder="Treść pytania testowego" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm mb-2" />
+          <div class="grid grid-cols-2 gap-2 mb-2">
+            ${b.quizOptions.map((opt, idx) => `
+              <input data-bind-quiz-opt="${idx}" value="${escapeHtml(opt)}" placeholder="Odpowiedź ${idx + 1}" class="px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            `).join('')}
+          </div>
+          <div class="flex items-center gap-2 mb-2 text-xs">
+            <span>Poprawna odpowiedź:</span>
+            <select data-bind="quizCorrect" class="px-2 py-1 rounded-lg border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950">
+              <option value="0" ${b.quizCorrect == 0 ? 'selected' : ''}>Opcja 1</option>
+              <option value="1" ${b.quizCorrect == 1 ? 'selected' : ''}>Opcja 2</option>
+              <option value="2" ${b.quizCorrect == 2 ? 'selected' : ''}>Opcja 3</option>
+              <option value="3" ${b.quizCorrect == 3 ? 'selected' : ''}>Opcja 4</option>
+            </select>
+          </div>
+          <input data-bind="quizExplanation" value="${escapeHtml(b.quizExplanation)}" placeholder="Krótkie wyjaśnienie" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+        `;
+      } else if (b.blockType === 'mindmap') {
+        typeFields = `
+          <div class="space-y-2.5">
+            <input data-bind="mindTitle" value="${escapeHtml(b.mindTitle)}" placeholder="Nagłówek mapy myśli" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            <div class="p-3 rounded-xl bg-royal-100/70 dark:bg-royal-950/70 border border-gold-400/70 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-royal-800 dark:text-gold-300">Temat główny mapy</span>
+                <button type="button" data-action="mind-add-root" data-scope="builder" data-block-index="0"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60">
+                  + Dodaj odnogę główną
+                </button>
+              </div>
+              <input data-bind="mindCenter" value="${escapeHtml(b.mindCenter)}" placeholder="Temat centralny mapy myśli"
+                class="w-full px-3 py-2 rounded-xl border border-gold-400/70 bg-white dark:bg-stone-900 text-sm font-bold" />
+            </div>
+            ${renderMindMapEditorNodes(b.mindBranches || [], 'builder', 0, '', 0)}
+          </div>
+        `;
+      } else if (b.blockType === 'flashcards') {
+        typeFields = `
+          <div class="text-xs text-stone-500 mb-1">Każda linia to jedna karta: <code>Przód | Tył</code></div>
+          <textarea data-bind="cardsText" rows="4" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm">${escapeHtml(b.cardsText)}</textarea>
+        `;
+      }
+
+      return `
+        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div class="bg-white dark:bg-stone-900 border-2 border-gold-400/70 rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-bold text-royal-800 dark:text-gold-300">Kreator lekcji — Python Avenue</h2>
+              <button data-action="close-builder" class="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 text-xl leading-none">×</button>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Tytuł lekcji</label>
+              <input data-bind="title" value="${escapeHtml(b.title)}" placeholder="np. 4. Pętle for i while" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Krótki opis</label>
+              <input data-bind="summary" value="${escapeHtml(b.summary)}" placeholder="Czego nauczy się uczeń?" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm" />
+            </div>
+            <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input type="checkbox" data-bind-check="published" ${b.published ? 'checked' : ''} />
+              <span>Opublikuj od razu dla ucznia</span>
+            </label>
+            <div>
+              <label class="block text-xs font-medium mb-1">Główny element lekcji</label>
+              <select data-bind="blockType" class="w-full px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-950 text-sm">
+                <option value="text" ${b.blockType === 'text' ? 'selected' : ''}>Tekst</option>
+                <option value="code" ${b.blockType === 'code' ? 'selected' : ''}>Kod</option>
+                <option value="img" ${b.blockType === 'img' ? 'selected' : ''}>Obraz (img)</option>
+                <option value="link" ${b.blockType === 'link' ? 'selected' : ''}>Link</option>
+                <option value="quiz" ${b.blockType === 'quiz' ? 'selected' : ''}>Pytania testowe</option>
+                <option value="mindmap" ${b.blockType === 'mindmap' ? 'selected' : ''}>Mapa myśli</option>
+                <option value="flashcards" ${b.blockType === 'flashcards' ? 'selected' : ''}>Fiszki</option>
+              </select>
+            </div>
+            <div class="pt-1">${typeFields}</div>
+            <div class="flex justify-end gap-2 pt-2">
+              <button data-action="close-builder" class="px-4 py-2 rounded-xl text-sm border border-stone-300 dark:border-stone-700">Anuluj</button>
+              <button data-action="save-new-lesson" class="px-4 py-2 rounded-xl text-sm font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60">Dodaj lekcję</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      document.documentElement.classList.toggle('dark', state.darkMode);
+      const remainingLock = getRemainingLockSeconds();
+      if (remainingLock > 0) {
+        document.getElementById('app').innerHTML = renderLockScreen(remainingLock);
+        return;
+      }
+
+      const progress = calculateProgress();
+      const visibleLessons = getVisibleLessons();
+      const currentLesson =
+        visibleLessons.find((l) => l.id === state.activeLessonId) ||
+        visibleLessons[0] ||
+        null;
+
+      if (currentLesson && currentLesson.id !== state.activeLessonId) {
+        state.activeLessonId = currentLesson.id;
+      }
+
+      document.getElementById('app').innerHTML = `
+        <header class="card-gold-sheen text-white border-b-2 border-gold-400/80 sticky top-0 z-30 shadow-md">
+          <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-lg tracking-tight text-gold-300">EACodes</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-black/25 text-gold-200 border border-gold-400/50 font-semibold">
+                  ${escapeHtml(state.course.courseTitle)}
+                </span>
+              </div>
+              <p class="text-xs text-royal-100/90">${escapeHtml(state.course.courseSubtitle)}</p>
+            </div>
+
+            <div class="flex items-center gap-3 flex-1 max-w-xs">
+              <div class="w-full">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-royal-100">Postęp</span>
+                  <span class="font-bold text-gold-300">${progress}%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-black/30 border border-gold-400/40 overflow-hidden">
+                  <div class="h-full bg-gradient-to-r from-gold-400 to-gold-200 transition-all duration-300" style="width: ${progress}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button data-action="toggle-dark"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-gold-300/40 transition">
+                ${state.darkMode ? 'Jasny' : 'Ciemny'}
+              </button>
+              ${state.isTeacherUnlocked ? `
+                <button data-action="lock-teacher"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold bg-gold-400 hover:bg-gold-300 text-royal-950 transition shadow">
+                  Nauczyciel (Zablokuj)
+                </button>
+              ` : `
+                <button data-action="open-code-modal"
+                  class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-royal-800 hover:bg-gold-100 border border-gold-400 transition shadow-sm">
+                  Kod nauczyciela
+                </button>
+              `}
+            </div>
+          </div>
+        </header>
+
+        <div class="max-w-6xl w-full mx-auto px-4 py-6 space-y-4 flex-1">
+          ${renderTeacherBackupBar()}
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <aside class="lg:col-span-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-royal-800 dark:text-gold-300">Lekcje</h2>
+                ${state.isTeacherUnlocked ? `
+                  <button data-action="open-builder"
+                    class="px-3 py-1 rounded-xl text-xs font-semibold bg-royal-700 hover:bg-royal-800 text-gold-200 border border-gold-400/60 transition shadow-sm">
+                    + Nowa lekcja
+                  </button>
+                ` : ''}
+              </div>
+
+              <div class="space-y-2.5">
+                ${visibleLessons.map((lesson) => {
+                  const active = currentLesson && lesson.id === currentLesson.id;
+                  const isPub = lesson.published !== false;
+                  return `
+                    <div class="rounded-2xl border transition ${
+                      active
+                        ? 'bg-white dark:bg-stone-900 border-2 border-gold-400 shadow-md ring-2 ring-royal-600/15'
+                        : 'bg-white/85 dark:bg-stone-900/70 border-stone-200 dark:border-royal-900 hover:border-gold-400/70'
+                    }">
+                      <button data-action="select-lesson" data-lesson-id="${escapeHtml(lesson.id)}" class="w-full text-left p-3.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-bold text-sm text-royal-900 dark:text-stone-100">${escapeHtml(lesson.title)}</span>
+                          <span class="text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+                            lesson.completed
+                              ? 'bg-royal-100 text-royal-800 border border-gold-400/60 dark:bg-royal-900 dark:text-gold-200'
+                              : 'bg-amber-50 text-gold-600 border border-gold-300/60 dark:bg-stone-800 dark:text-gold-300'
+                          }">
+                            ${lesson.completed ? 'Gotowe' : 'W toku'}
+                          </span>
+                        </div>
+                        <p class="text-xs text-stone-500 mt-1 line-clamp-2">${escapeHtml(lesson.summary)}</p>
+                      </button>
+                      ${state.isTeacherUnlocked ? `
+                        <div class="px-3.5 pb-3 pt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-gold-200/70 dark:border-stone-800 text-[11px]">
+                          <button data-action="toggle-publish" data-lesson-id="${escapeHtml(lesson.id)}"
+                            class="px-2 py-0.5 rounded-md font-semibold ${
+                              isPub
+                                ? 'bg-royal-50 text-royal-700 border border-royal-300 dark:bg-royal-950/60 dark:text-gold-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/50 dark:text-amber-300'
+                            }">
+                            ${isPub ? 'Widoczna dla ucznia' : 'Ukryta przed uczniem'}
+                          </button>
+                          <div class="flex items-center gap-2">
+                            <button data-action="edit-lesson" data-lesson-id="${escapeHtml(lesson.id)}" class="font-semibold text-royal-700 dark:text-gold-300 hover:underline">
+                              Edytuj
+                            </button>
+                            <button data-action="delete-lesson" data-lesson-id="${escapeHtml(lesson.id)}" class="font-semibold text-rose-600 hover:underline">
+                              Usuń
+                            </button>
+                          </div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </aside>
+
+            <main class="lg:col-span-8 space-y-4">
+              ${currentLesson ? `
+                <div class="bg-white dark:bg-stone-900 border-2 border-gold-400/70 rounded-2xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h1 class="text-xl font-extrabold text-royal-900 dark:text-gold-200">${escapeHtml(currentLesson.title)}</h1>
+                    <p class="text-sm text-stone-600 dark:text-stone-300 mt-1">${escapeHtml(currentLesson.summary)}</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${state.isTeacherUnlocked ? `
+                      <button data-action="edit-lesson" data-lesson-id="${escapeHtml(currentLesson.id)}"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold border border-gold-400/70 text-royal-800 dark:text-gold-200 hover:bg-royal-50 dark:hover:bg-stone-800">
+                        Edytuj
+                      </button>
+                      <button data-action="delete-lesson" data-lesson-id="${escapeHtml(currentLesson.id)}"
+                        class="px-3 py-2 rounded-xl text-xs font-semibold border border-rose-300 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                        Usuń
+                      </button>
+                    ` : ''}
+                    <button data-action="toggle-complete" data-lesson-id="${escapeHtml(currentLesson.id)}"
+                      class="px-4 py-2 rounded-xl text-xs font-bold transition ${
+                        currentLesson.completed
+                          ? 'card-gold-sheen text-gold-200 border border-gold-400 shadow'
+                          : 'bg-royal-50 dark:bg-stone-800 text-royal-800 dark:text-gold-200 border border-gold-400/60 hover:bg-royal-100'
+                      }">
+                      ${currentLesson.completed ? '✓ Lekcja ukończona' : 'Oznacz jako ukończoną'}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="space-y-4">
+                  ${(currentLesson.blocks || []).map(renderBlock).join('')}
+                  ${renderPracticeFooter()}
+                </div>
+              ` : `
+                <div class="bg-white dark:bg-stone-900 border border-gold-400/60 rounded-2xl p-8 text-center text-stone-500">
+                  Brak dostępnych lekcji do wyświetlenia.
+                </div>
+              `}
+            </main>
+          </div>
+        </div>
+
+        ${renderTeacherCodeModal()}
+        ${renderBuilderModal()}
+        ${renderEditLessonModal()}
+
+        ${state.lightboxSrc ? `
+          <div data-action="close-lightbox" class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 cursor-zoom-out">
+            <img src="${escapeHtml(state.lightboxSrc)}" alt="Podgląd powiększony" class="max-h-[90vh] max-w-[95vw] rounded-xl border-2 border-gold-400 shadow-2xl" />
+          </div>
+        ` : ''}
+      `;
+    }
+
+    setInterval(() => {
+      if (state.lockedUntil > 0) {
+        getRemainingLockSeconds();
+        render();
+      }
+    }, 1000);
+
+    document.getElementById('import-json-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleImportJsonFile(file);
+      e.target.value = '';
+    });
+
+    function getTargetBranches(scope, blockIndex) {
+      if (scope === 'builder') {
+        if (!Array.isArray(state.builder.mindBranches)) state.builder.mindBranches = [];
+        return state.builder.mindBranches;
+      }
+      const blk = state.editDraft?.blocks?.[Number(blockIndex)];
+      if (!blk) return null;
+      if (!Array.isArray(blk.branches)) blk.branches = [];
+      return blk.branches;
+    }
+
+    document.getElementById('app').addEventListener('click', (e) => {
+      const target = e.target.closest('[data-action]');
+      if (!target) return;
+      const action = target.dataset.action;
+
+      if (action === 'select-lesson') {
+        state.activeLessonId = target.dataset.lessonId;
+        render();
+      } else if (action === 'export-json') {
+        exportCourseJson();
+      } else if (action === 'trigger-import-json') {
+        document.getElementById('import-json-input')?.click();
+      } else if (action === 'copy-initial-data') {
+        copyInitialDataSnippet();
+      } else if (action === 'open-code-modal') {
+        state.codeModalOpen = true;
+        state.codeError = '';
+        render();
+      } else if (action === 'close-code-modal') {
+        state.codeModalOpen = false;
+        state.codeInput = '';
+        render();
+      } else if (action === 'submit-teacher-code') {
+        verifyTeacherCode();
+      } else if (action === 'lock-teacher') {
+        lockTeacherMode();
+      } else if (action === 'toggle-publish') {
+        if (!state.isTeacherUnlocked) return;
+        const idx = state.course.lessons.findIndex((l) => l.id === target.dataset.lessonId);
+        if (idx !== -1) {
+          state.course.lessons[idx].published = !(state.course.lessons[idx].published !== false);
+          saveCourse();
+          render();
+        }
+      } else if (action === 'edit-lesson') {
+        startEditingLesson(target.dataset.lessonId);
+      } else if (action === 'cancel-edit-lesson') {
+        state.editingLessonId = null;
+        state.editDraft = null;
+        render();
+      } else if (action === 'save-edit-lesson') {
+        saveEditedLesson();
+      } else if (action === 'add-edit-block') {
+        addBlockToEditDraft();
+      } else if (action === 'remove-edit-block') {
+        const idx = Number(target.dataset.blockIndex);
+        if (state.editDraft && Array.isArray(state.editDraft.blocks)) {
+          state.editDraft.blocks.splice(idx, 1);
+          render();
+        }
+      } else if (action === 'mind-add-root') {
+        const branches = getTargetBranches(target.dataset.scope, target.dataset.blockIndex);
+        if (branches) {
+          addChildNodeByPath(branches, '');
+          render();
+        }
+      } else if (action === 'mind-add-child') {
+        const branches = getTargetBranches(target.dataset.scope, target.dataset.blockIndex);
+        if (branches) {
+          addChildNodeByPath(branches, target.dataset.nodePath);
+          render();
+        }
+      } else if (action === 'mind-delete-node') {
+        const branches = getTargetBranches(target.dataset.scope, target.dataset.blockIndex);
+        if (branches) {
+          deleteNodeByPath(branches, target.dataset.nodePath);
+          render();
+        }
+      } else if (action === 'add-quiz-option') {
+        const bIdx = Number(target.dataset.blockIndex);
+        const blk = state.editDraft?.blocks?.[bIdx];
+        if (blk && blk.type === 'quiz') {
+          blk.options = Array.isArray(blk.options) ? blk.options : [];
+          blk.options.push(`Odpowiedź ${blk.options.length + 1}`);
+          render();
+        }
+      } else if (action === 'remove-quiz-option') {
+        const bIdx = Number(target.dataset.blockIndex);
+        const oIdx = Number(target.dataset.optIndex);
+        const blk = state.editDraft?.blocks?.[bIdx];
+        if (blk && blk.type === 'quiz' && Array.isArray(blk.options) && blk.options.length > 1) {
+          blk.options.splice(oIdx, 1);
+          if (Number(blk.correctIndex) >= blk.options.length || Number(blk.correctIndex) === oIdx) {
+            blk.correctIndex = 0;
+          }
+          render();
+        }
+      } else if (action === 'delete-lesson') {
+        deleteLesson(target.dataset.lessonId);
+      } else if (action === 'toggle-complete') {
+        const lesson = state.course.lessons.find((l) => l.id === target.dataset.lessonId);
+        if (lesson) {
+          lesson.completed = !lesson.completed;
+          saveCourse();
+          render();
+        }
+      } else if (action === 'toggle-dark') {
+        state.darkMode = !state.darkMode;
+        render();
+      } else if (action === 'answer-quiz') {
+        state.selectedAnswers[target.dataset.blockId] = Number(target.dataset.optionIndex);
+        render();
+      } else if (action === 'flip-card') {
+        const key = target.dataset.cardKey;
+        state.flippedCards[key] = !state.flippedCards[key];
+        render();
+      } else if (action === 'run-code') {
+        const blockId = target.dataset.blockId;
+        for (const lesson of state.course.lessons) {
+          const blk = (lesson.blocks || []).find((b) => b.id === blockId);
+          if (blk) {
+            runSimplePythonPreview(blockId, blk.code || '');
+            break;
+          }
+        }
+      } else if (action === 'open-lightbox') {
+        state.lightboxSrc = target.dataset.src;
+        render();
+      } else if (action === 'close-lightbox') {
+        state.lightboxSrc = null;
+        render();
+      } else if (action === 'open-builder') {
+        if (!state.isTeacherUnlocked) return;
+        state.builder.open = true;
+        render();
+      } else if (action === 'close-builder') {
+        state.builder.open = false;
+        render();
+      } else if (action === 'save-new-lesson') {
+        createNewLesson();
+      }
+    });
+
+    document.getElementById('app').addEventListener('input', (e) => {
+      const el = e.target;
+      if (el.dataset.mindLabel === 'true') {
+        const branches = getTargetBranches(el.dataset.scope, el.dataset.blockIndex);
+        const node = branches ? getNodeByPath(branches, el.dataset.nodePath) : null;
+        if (node) node.label = el.value;
+      } else if (el.dataset.bindCode === 'true') {
+        state.codeInput = el.value;
+      } else if (el.dataset.bind) {
+        state.builder[el.dataset.bind] = el.value;
+      } else if (el.dataset.bindQuizOpt !== undefined) {
+        state.builder.quizOptions[Number(el.dataset.bindQuizOpt)] = el.value;
+      } else if (el.dataset.editField && state.editDraft) {
+        state.editDraft[el.dataset.editField] = el.value;
+      } else if (el.dataset.editQuizOpt !== undefined && state.editDraft) {
+        const bIdx = Number(el.dataset.editQuizOpt);
+        const oIdx = Number(el.dataset.optIndex);
+        const blk = state.editDraft.blocks[bIdx];
+        if (blk && Array.isArray(blk.options)) {
+          blk.options[oIdx] = el.value;
+        }
+      } else if (el.dataset.editFlashcards !== undefined && state.editDraft) {
+        const bIdx = Number(el.dataset.editFlashcards);
+        const blk = state.editDraft.blocks[bIdx];
+        if (blk) {
+          blk.cards = el.value
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line, i) => {
+              const [front, back] = line.split('|');
+              return {
+                id: blk.cards?.[i]?.id || `c-${bIdx}-${i}-${Date.now()}`,
+                front: (front || `Karta ${i + 1}`).trim(),
+                back: (back || 'Odpowiedź').trim()
+              };
+            });
+        }
+      } else if (el.dataset.editBlock !== undefined && state.editDraft) {
+        const bIdx = Number(el.dataset.editBlock);
+        const prop = el.dataset.prop;
+        if (state.editDraft.blocks[bIdx]) {
+          state.editDraft.blocks[bIdx][prop] = el.value;
+        }
+      }
+    });
+
+    document.getElementById('app').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.matches('[data-bind-code="true"]')) {
+        e.preventDefault();
+        verifyTeacherCode();
+      }
+    });
+
+    document.getElementById('app').addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.dataset.editQuizCorrect !== undefined && state.editDraft) {
+        const bIdx = Number(el.dataset.editQuizCorrect);
+        const oIdx = Number(el.dataset.optIndex);
+        const blk = state.editDraft.blocks[bIdx];
+        if (blk) blk.correctIndex = oIdx;
+      } else if (el.dataset.bindEditNewBlock === 'true') {
+        state.newEditBlockType = el.value;
+      } else if (el.dataset.bind === 'blockType') {
+        state.builder.blockType = el.value;
+        render();
+      } else if (el.dataset.bind === 'quizCorrect') {
+        state.builder.quizCorrect = Number(el.value);
+      } else if (el.dataset.bindCheck === 'published') {
+        state.builder.published = el.checked;
+      } else if (el.dataset.editField === 'published' && state.editDraft) {
+        state.editDraft.published = el.checked;
+      } else if (el.dataset.action === 'upload-image') {
+        handleImageFileUpload(el);
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
